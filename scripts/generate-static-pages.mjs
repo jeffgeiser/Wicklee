@@ -234,7 +234,9 @@ ${stepHtml}
   <p style="color:#9ca3af;line-height:1.6">
     The receipt route refuses any payload carrying prompt, response, messages or context, with a
     400 naming the field, rather than storing the body minus them. Only fingerprint and verify
-    send inference requests, both ask first and both are local-only. Wicklee is not in the request
+    load or move models, and both ask first. The one thing it does unasked is a small idle probe,
+    about 20 tokens against a model that is already loaded, at most every ten minutes, which
+    [probe] enabled = false in config.toml turns off. Wicklee is not in the request
     path by default, and it does not route or schedule — it publishes evidence and leaves the
     decision to whatever is making it.
   </p>

@@ -36,6 +36,16 @@ const ONLY = flag("checks") ? String(flag("checks")).split(",").map((s) => s.tri
 const OUT = flag("out", `./ollama-caps-${new Date().toISOString().replace(/[:.]/g, "-")}.json`);
 const KEEPALIVE = flag("keepalive");
 
+// Like the step 8 and 9 scripts, refuse the machine's real runtime. Passive mode
+// sends no generate requests and is allowed; everything else loads and unloads
+// models. Override with --allow-default-runtime if you really mean it.
+if (!PASSIVE && /:11434(\/|$)/.test(BASE) && !args.includes("--allow-default-runtime")) {
+  console.error("Refusing: :11434 is the default Ollama, and this script loads and unloads models on it.");
+  console.error("Start a private runtime (OLLAMA_HOST=127.0.0.1:11999 ollama serve) and pass --base-url,");
+  console.error("or pass --passive, or --allow-default-runtime if you mean it.");
+  process.exit(2);
+}
+
 const transcript = { base_url: BASE, started_at: new Date().toISOString(), passive: PASSIVE, env: {}, raw: {}, findings: {} };
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

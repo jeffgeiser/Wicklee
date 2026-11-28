@@ -1,0 +1,44 @@
+# Example Prometheus alert rules for the metrics written by
+# examples/prometheus-textfile.mjs.
+#
+# NOT verified against a running Prometheus: the syntax was only checked as YAML,
+# not with `promtool check rules`. Run promtool before you load it, and expect the
+# metric names to change (they are experimental).
+#
+# Alert on `> 0`, not `== 1`: wicklee_finding_open counts open findings with the
+# same rule, severity and model, so two of them read 2.
+groups:
+  - name: wicklee
+    rules:
+      - alert: WickleeAgentDown
+        expr: wicklee_up == 0 or absent(wicklee_up)
+        for: 10m
+        annotations:
+          summary: "Wicklee agent is not answering on {{ $labels.instance }}"
+
+      - alert: WickleeTextfileStale
+        expr: time() - wicklee_textfile_generated_timestamp_seconds > 300
+        annotations:
+          summary: "The Wicklee textfile on {{ $labels.instance }} has not been refreshed for 5 minutes"
+          description: "The exporter script stopped writing. Values from before that are old."
+
+      - alert: WickleeContextReset
+        expr: wicklee_finding_open{rule="context_reset"} > 0
+        for: 10m
+        annotations:
+          summary: "{{ $labels.model }} is being reloaded at the runtime's default context on {{ $labels.instance }}"
+          description: "Run `wicklee inspect` on the node for the evidence."
+
+      - alert: WickleeEvictionChurn
+        expr: wicklee_finding_open{rule="eviction_churn"} > 0
+        for: 10m
+        annotations:
+          summary: "Models are clearing each other on {{ $labels.instance }} ({{ $labels.model }})"
+          description: "Run `wicklee inspect`. Deliberate unloads can look like eviction to this rule."
+
+      # "No findings" is only an all-clear for the rules that ran.
+      - alert: WickleeRuleCannotRun
+        expr: wicklee_rule_not_checked > 0
+        for: 1h
+        annotations:
+          summary: "Wicklee cannot run {{ $labels.rule }} on {{ $labels.instance }}"

@@ -87,6 +87,15 @@ runtime evicted a resident model in 5 of 6 such cases
 (`docs/PHASE1_RESULTS.md`). `--accept-unverified` opts in, and the decision
 record says that you did.
 
+**`ready_now` is checked against the context you are about to use.** Readiness
+takes no context, so it answers about the copy that is resident. Measured live on
+the M4: `llama3.2:1b` resident at 8192, a job asking for 4096, readiness said
+`ready_now`, and the runtime reloaded it (541 ms). The dispatcher therefore reads
+each loaded model's running context from `wicklee_state` and treats a `ready_now`
+whose context differs from `--num-ctx` as not ready. `--accept-context-reload` opts
+in. If `wicklee_state` cannot be read the check is skipped, and the decision record
+says so.
+
 **`--num-ctx` is required.** Leaving it out reloads the model at the runtime's
 4096 default, which is the finding `context_reset`; the example refuses to run
 without it.
@@ -102,3 +111,56 @@ no runtime behind it, where every model is `cannot_determine` and the dispatcher
 waits, times out and runs nothing. **It has not been run against a live Ollama
 host**, so there is no measurement yet of avoided reloads; that is W3 and the
 `reference-controller` re-run.
+
+## `prometheus-textfile.mjs` — Wicklee's findings in Prometheus
+
+**An experiment, not an agent feature.** It reads three routes the agent already
+serves and writes their evidence as Prometheus metrics for node_exporter's textfile
+collector, to find out whether anyone wants it before the agent commits to metric
+names (`docs/proposals/METRICS_ENDPOINT.md`). The names are experimental. It
+exports only what node_exporter and DCGM do not already have: open findings, which
+rules could not run, per-model readiness, thermal state, headroom.
+
+```bash
+# node_exporter started with --collector.textfile.directory=/var/lib/node_exporter/textfile
+node examples/prometheus-textfile.mjs --out /var/lib/node_exporter/textfile/wicklee.prom
+
+# or keep it running
+node examples/prometheus-textfile.mjs --out /var/lib/node_exporter/textfile/wicklee.prom --interval 15
+```
+
+Run it on each node, next to that node's node_exporter. For a token-protected
+agent, set `WICKLEE_TOKEN`. `--stdout` prints instead of writing, which is the
+quickest way to look at it.
+
+| Metric | Meaning |
+| --- | --- |
+| `wicklee_up` | 1 if the agent answered, 0 if not |
+| `wicklee_finding_open{rule,severity,model}` | Open findings; alert on `> 0`, because findings with the same labels add up |
+| `wicklee_findings_open{severity}` | Count by severity, zero included |
+| `wicklee_rule_not_checked{rule}` | 1 for a rule that could not run, so "no findings" is not read as "all clear" |
+| `wicklee_model_readiness{model,state}` | State set over `ready_now`, `requires_loading`, `may_require_eviction`, `cannot_determine` |
+| `wicklee_model_coexistence_unverified{model}` | 1 while a fit is by accounting only |
+| `wicklee_model_resident`, `wicklee_model_resident_bytes` | Loaded now, and its measured size |
+| `wicklee_headroom_bytes{source}` | Free accelerator memory and where the number came from |
+| `wicklee_thermal_state{state}` | OS thermal state, where reported |
+| `wicklee_evaluated_timestamp_seconds`, `wicklee_textfile_generated_timestamp_seconds` | How old the agent's evaluation and this file are |
+
+- **A dead agent cannot look healthy.** If the agent cannot be reached the file is
+  replaced with `wicklee_up 0` and nothing else, and the script exits 1. Old values
+  are never left in place.
+- **The file is written atomically** (a sibling `.tmp`, then a rename), and the
+  collector only reads `*.prom`, so it is never half-read.
+- **No content leaves.** A finding's statements, its ID and a rule's reason are not
+  exported; `wicklee inspect` has them. Model names are label values, so they go
+  wherever your Prometheus is.
+- **Cardinality** is bounded by rules, severities and the models installed on a
+  node. A host with hundreds of models would multiply the model-labelled series.
+
+`examples/prometheus-alerts.yml` has sample alert rules. **They have not been run
+against Prometheus**: the file was only checked as YAML, not with `promtool`. The
+script's output was parsed with the official `prometheus_client` parser against a
+real agent, and by unit tests (`node --test examples/prometheus-textfile.test.mjs`).
+It has not been scraped by a real node_exporter, and has not run against a host with
+models loaded, so the readiness and residency series are covered only by tests built
+from the agent's JSON shapes.

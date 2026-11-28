@@ -34,11 +34,22 @@ induce as such rather than passing it. That is a result, not a failure.
 OLLAMA_HOST=127.0.0.1:11999 ollama serve &
 
 cd agent && cargo build          # clippy/test do NOT produce a runnable binary
-PORT=7999 WICKLEE_OLLAMA_PORT=11999 WICKLEE_DATA_DIR=/tmp/wk-bench-1b \
-  ./target/debug/wicklee-agent &
+PORT=7999 WICKLEE_OLLAMA_PORT=11999 WICKLEE_LLAMACPP_PORT=11998 \
+  WICKLEE_DATA_DIR=/tmp/wk-bench-1b ./target/debug/wicklee-agent &
 ```
 
-Check with `lsof -nP -i -a -p <pid>`: loopback only, nothing to `:11434`.
+**`WICKLEE_LLAMACPP_PORT=11998` is required, and the port must have nothing
+listening on it.** Ollama 0.40 and later run models through `llama-server`, and
+the agent's process discovery treats any `llama-server` as a llama.cpp runtime.
+Without this variable a private agent connected to the *default* Ollama's own
+runner (read-only `GET /health` and `GET /slots` in the 15 seconds observed on
+2026-11-28) and would also attach to the private runtime's runners, measuring
+Ollama's models twice. Setting the variable pins the port and turns that
+discovery off. This was found on the first real run; see
+`docs/PHASE1_RESULTS.md`, "Isolation".
+
+Check with `lsof -nP -i -a -p <pid>`: loopback only, nothing to `:11434`, and no
+connection to any `llama-server` port.
 
 ## 2. Pick three 1b-class models
 
@@ -77,7 +88,10 @@ Then find, on this machine:
   find one, say so in `host.notes`; do not guess a number.
 - `contexts.too_large_for_accelerator`: a context that clearly exceeds the budget.
 - `host.accelerator_budget_gb`: how the agent sees the budget. On this Mac it is
-  75% of RAM when `iogpu.wired_limit_mb` reads 0 (11.6 GB on 16 GB).
+  75% of RAM when `iogpu.wired_limit_mb` reads 0. That is 12 GB on 16 GB, but the
+  agent reported **12.88 GB** on the M4 and `scenarios.m4.json` says 11.6: read it
+  from the agent (`curl -s localhost:7999/v1/readiness`, field `headroom`) rather
+  than computing it.
 
 The harness refuses a file that still has the template marker, placeholder names,
 or the wrong `host.platform`.
@@ -132,7 +146,9 @@ Then, still on the Mac mini:
 ## 6. Tidy up
 
 ```bash
-pkill -f target/debug/wicklee-agent; pkill -f "ollama serve"
+# Stop the private processes by PID. `pkill -f "ollama serve"` also matches the
+# DEFAULT Ollama app and would stop the machine's real runtime.
+kill <private-agent-pid> <private-ollama-pid>
 rm -rf /tmp/wk-bench-1b
 ```
 

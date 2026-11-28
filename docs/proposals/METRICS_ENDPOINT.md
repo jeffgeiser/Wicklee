@@ -88,12 +88,14 @@ hundred lines plus tests and docs.
 
 ## Illustrative alert (not verified against a running Prometheus)
 
+Alert on `> 0`: findings with the same rule, severity and model add up.
+
 ```yaml
 groups:
   - name: wicklee
     rules:
       - alert: WickleeContextReset
-        expr: wicklee_finding_open{rule="context_reset"} == 1
+        expr: wicklee_finding_open{rule="context_reset"} > 0
         for: 10m
         annotations:
           summary: "{{ $labels.model }} is being reloaded at the runtime's default context on {{ $labels.instance }}"
@@ -131,9 +133,10 @@ groups:
 
 ## Decision
 
-1. **Now (recommended):** build `examples/prometheus-textfile.mjs`, with tests,
-   and say nothing on the website beyond what is true today. See whether anyone
-   uses it.
+1. **Now (recommended; done 2026-11-28):** `examples/prometheus-textfile.mjs`,
+   with tests and sample alerts, built and checked against a real agent with the
+   official Prometheus parser. Say nothing on the website beyond what is true
+   today. See whether anyone uses it.
 2. **If it gets used:** promote it to a native `GET /metrics` as designed above,
    behind the same auth, and then add the "works with your Prometheus" claim to the
    site.

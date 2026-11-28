@@ -497,8 +497,8 @@ const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
               body: 'The receipt route refuses any payload carrying prompt, response, messages or context, with a 400 naming the field, rather than storing the body minus them. A careless integration fails loudly instead of quietly sending text.',
             },
             {
-              title: 'It does not send inference requests without asking',
-              body: 'Only fingerprint and verify load models or generate tokens. Both print what they will do and wait for a yes, both are restricted to the local machine, and every request they send is tagged so a measurement never shows up later as the churn it was taken to look for.',
+              title: 'It never loads or moves a model without asking',
+              body: 'Only fingerprint and verify load or move models, and both print what they will do and wait for a yes. The one thing it does unasked is a small idle probe: about 20 tokens against a model that is already loaded, at most every ten minutes, to measure a baseline. Its requests are tagged so they never show up later as the churn they were taken to look for, and [probe] enabled = false in config.toml turns the probe off.',
             },
             {
               title: 'It is not in the request path',

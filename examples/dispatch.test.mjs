@@ -8,7 +8,7 @@ const readBody = (req) => new Promise((res) => { let b = ""; req.on("data", (c) 
 const listen = (h) => new Promise((r) => { const s = http.createServer(h).listen(0, "127.0.0.1", () => r({ s, url: `http://127.0.0.1:${s.address().port}` })); });
 
 /** A Wicklee agent that speaks MCP and records what it was sent. `answers` may be mutated between polls. */
-async function fakeAgent(answers, { token } = {}) {
+async function fakeAgent(answers, { token, state } = {}) {
   const log = { rpc: [], receipts: [] };
   const { s, url } = await listen(async (req, res) => {
     if (token && req.headers.authorization !== `Bearer ${token}`) { res.writeHead(401).end("{}"); return; }
@@ -16,7 +16,9 @@ async function fakeAgent(answers, { token } = {}) {
     if (req.url === "/v1/receipts") { log.receipts.push(body); res.writeHead(200, { "content-type": "application/json" }).end("{}"); return; }
     log.rpc.push(body);
     let result = {};
-    if (body.method === "tools/call") {
+    if (body.method === "tools/call" && body.params.name === "wicklee_state") {
+      result = { content: [{ type: "text", text: JSON.stringify(state ? { models: state } : { error: "no state" }) }] };
+    } else if (body.method === "tools/call") {
       const m = body.params.arguments.model;
       const a = answers[m];
       const text = a ? JSON.stringify({ node_id: "WK-T", readiness: { model: m, ...a } }) : JSON.stringify({ error: `${m} is not installed on this host, or has not been seen yet` });
@@ -149,4 +151,37 @@ test("pure helpers: decide and receiptFrom", () => {
   assert.equal(decide(["a", "b"], { a: { readiness: "requires_loading" }, b: { readiness: "ready_now" } }).model, "b");
   assert.equal(decide(["a"], { a: { readiness: "requires_loading", coexistence: "unverified" } }).action, "defer");
   assert.deepEqual(receiptFrom({ model: "m", response: "x", context: [1], eval_count: 3 }, 4096), { model: "m", eval_count: 3, num_ctx: 4096 });
+});
+
+test("ready_now for a model resident at another context is not ready: it would reload", async () => {
+  const answers = { "big:8b": { readiness: "ready_now" }, "small:4b": { readiness: "ready_now" } };
+  const state = [{ model: "big:8b", residency: "loaded", context_length: 8192 }, { model: "small:4b", residency: "loaded", context_length: 4096 }];
+  const a = await fakeAgent(answers, { state });
+  const o = await fakeOllama();
+  const rec = await dispatch(base(a.url, o.url, { numCtx: 4096 }), noWait);
+  assert.equal(rec.decision.model, "small:4b", "skips the model that would reload");
+  const only = await dispatch(base(a.url, o.url, { models: ["big:8b"], numCtx: 4096, deferTimeoutS: 0 }), noWait);
+  assert.equal(only.decision.action, "none");
+  assert.match(only.polls[0].summary, /would reload/);
+  const opted = await dispatch(base(a.url, o.url, { models: ["big:8b"], numCtx: 4096, acceptContextReload: true }), noWait);
+  a.s.close(); o.s.close();
+  assert.equal(opted.decision.model, "big:8b");
+  assert.match(opted.decision.why, /will reload/);
+});
+
+test("when wicklee_state is unavailable the check is skipped and says so", async () => {
+  const a = await fakeAgent({ "big:8b": { readiness: "ready_now" } });
+  const o = await fakeOllama();
+  const rec = await dispatch(base(a.url, o.url, { models: ["big:8b"], dryRun: true }), noWait);
+  a.s.close(); o.s.close();
+  assert.equal(rec.decision.model, "big:8b");
+  assert.match(rec.context_check, /skipped/);
+});
+
+test("decide: contexts only matter for ready_now and only when both are known", () => {
+  const ans = { a: { readiness: "ready_now" } };
+  assert.equal(decide(["a"], ans, { contexts: { a: 8192 }, numCtx: 8192 }).action, "run");
+  assert.equal(decide(["a"], ans, { contexts: {}, numCtx: 4096 }).action, "run");
+  assert.equal(decide(["a"], ans, { contexts: { a: 8192 }, numCtx: null }).action, "run");
+  assert.equal(decide(["a"], ans, { contexts: { a: 8192 }, numCtx: 4096 }).action, "defer");
 });

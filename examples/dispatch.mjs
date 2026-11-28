@@ -16,6 +16,13 @@
 //   operator's, written in this file, and meant to be replaced:
 //     1. the first --acceptable model that is ready_now runs;
 //     2. otherwise wait (defer) and ask again every --poll seconds;
+//     2b. ready_now is not enough on its own: readiness takes no context, so it
+//        answers about the copy that is resident, whatever context you are
+//        about to ask for. A model resident at 8192 and asked for 4096 is
+//        reloaded by the runtime, and the answer was still ready_now (measured
+//        live, docs/PHASE1_RESULTS.md). So a ready_now whose running context
+//        differs from --num-ctx counts as not ready, and the dispatcher defers.
+//        --accept-context-reload opts in;
 //     3. a requires_loading answer is NOT treated as safe, because while
 //        another model is resident it carries coexistence: "unverified" and on
 //        the one host measured the runtime evicted a resident model in 5 of 6
@@ -40,6 +47,7 @@
 //   --token <t>          agent bearer token; prefer WICKLEE_TOKEN
 //   --defer-timeout <s>  (default 30)   --poll <s> (default 3)
 //   --accept-unverified  treat requires_loading as safe to run
+//   --accept-context-reload  run a ready_now model even if it must reload at --num-ctx
 //   --on-timeout fail|proceed           (default fail)
 //   --dry-run            decide and print; send nothing to the runtime
 //   --json               print the decision record as JSON
@@ -87,10 +95,30 @@ export async function readinessFor(agent, models, opts) {
   return out;
 }
 
+/**
+ * The context each loaded model is running at, from wicklee_state. Best effort:
+ * a failure here only means the mismatch check below cannot run, which is
+ * reported in the decision record rather than hidden.
+ */
+export async function contextsFor(agent, opts) {
+  try {
+    const st = await callTool(agent, "wicklee_state", {}, opts);
+    if (!Array.isArray(st.models)) return { contexts: {}, known: false };
+    const out = {};
+    for (const m of st.models) if (m.residency === "loaded" && Number.isFinite(m.context_length)) out[m.model] = m.context_length;
+    return { contexts: out, known: true };
+  } catch {
+    return { contexts: {}, known: false };
+  }
+}
+
 /** Pure: given the answers, what does this operator's rule say? */
-export function decide(models, answers, { acceptUnverified = false } = {}) {
-  const ready = models.find((m) => answers[m]?.readiness === "ready_now");
-  if (ready) return { action: "run", model: ready, why: "ready_now" };
+export function decide(models, answers, { acceptUnverified = false, contexts = {}, numCtx = null, acceptContextReload = false } = {}) {
+  // ready_now is about the resident copy. If that copy runs at another context
+  // than this job needs, the runtime will reload it.
+  const mismatch = (m) => numCtx != null && contexts[m] != null && contexts[m] !== numCtx;
+  const ready = models.find((m) => answers[m]?.readiness === "ready_now" && (acceptContextReload || !mismatch(m)));
+  if (ready) return { action: "run", model: ready, why: mismatch(ready) ? `ready_now, but resident at ${contexts[ready]} and this job needs ${numCtx}: it will reload` : "ready_now" };
   if (acceptUnverified) {
     const load = models.find((m) => answers[m]?.readiness === "requires_loading");
     if (load) {
@@ -98,7 +126,11 @@ export function decide(models, answers, { acceptUnverified = false } = {}) {
       return { action: "run", model: load, why: unverified ? "requires_loading, accepted although coexistence is unverified" : "requires_loading" };
     }
   }
-  const reasons = models.map((m) => `${m}: ${answers[m]?.readiness ?? "no answer"}${answers[m]?.coexistence === "unverified" ? " (unverified)" : ""}`);
+  const reasons = models.map((m) => {
+    const a = answers[m]?.readiness ?? "no answer";
+    if (a === "ready_now" && mismatch(m)) return `${m}: ready_now, but resident at ${contexts[m]} and the job needs ${numCtx} (would reload)`;
+    return `${m}: ${a}${answers[m]?.coexistence === "unverified" ? " (unverified)" : ""}`;
+  });
   return { action: "defer", why: reasons.join("; ") };
 }
 
@@ -112,13 +144,15 @@ export function receiptFrom(reply, numCtx) {
 }
 
 export async function dispatch(cfg, { fetchImpl = fetch, now = Date.now, wait = sleep } = {}) {
-  const { agent, ollama, token, models, prompt, numCtx, deferTimeoutS, pollS, acceptUnverified, onTimeout, dryRun } = cfg;
+  const { agent, ollama, token, models, prompt, numCtx, deferTimeoutS, pollS, acceptUnverified, acceptContextReload, onTimeout, dryRun } = cfg;
   const record = { started_at: new Date(now()).toISOString(), models, polls: [], decision: null, job: null, receipt: null };
   const deadline = now() + deferTimeoutS * 1000;
   let decision;
   for (;;) {
     const answers = await readinessFor(agent, models, { token, fetchImpl });
-    decision = decide(models, answers, { acceptUnverified });
+    const { contexts, known } = await contextsFor(agent, { token, fetchImpl });
+    record.context_check = known ? "ran" : "skipped: wicklee_state was unavailable";
+    decision = decide(models, answers, { acceptUnverified, contexts, numCtx: numCtx > 0 ? numCtx : null, acceptContextReload });
     record.polls.push({ at_ms: now(), summary: decision.action === "run" ? `${decision.model}: ${decision.why}` : decision.why });
     record.answers = answers;
     if (decision.action === "run") break;
@@ -179,6 +213,7 @@ async function main(argv) {
     deferTimeoutS: Number(flag("defer-timeout") ?? 30),
     pollS: Number(flag("poll") ?? 3),
     acceptUnverified: has("accept-unverified"),
+    acceptContextReload: has("accept-context-reload"),
   };
 
   let record;

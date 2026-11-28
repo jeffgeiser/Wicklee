@@ -28,15 +28,24 @@ OLLAMA_HOST=127.0.0.1:11999 ollama serve &
 
 # An agent pinned to it, with its own store.
 cd agent && cargo build        # clippy/test do NOT produce a runnable binary
-PORT=7999 WICKLEE_OLLAMA_PORT=11999 WICKLEE_DATA_DIR=/tmp/wk-bench \
+PORT=7999 WICKLEE_OLLAMA_PORT=11999 WICKLEE_LLAMACPP_PORT=11998 \
+  WICKLEE_DATA_DIR=/tmp/wk-bench \
   ./target/debug/wicklee-agent
 ```
 
-Both halves are load-bearing. Without `WICKLEE_OLLAMA_PORT` the harvester
-falls back to `:11434`; without `WICKLEE_DATA_DIR` the agent cannot create its
-store under the root-owned config directory and every rule reads an empty
-window. Check with `lsof -nP -i -a -p <pid>`: loopback only, nothing to
-`:11434`.
+All three variables are load-bearing. Without `WICKLEE_OLLAMA_PORT` the
+harvester falls back to `:11434`; without `WICKLEE_DATA_DIR` the agent cannot
+create its store under the root-owned config directory and every rule reads an
+empty window; and without `WICKLEE_LLAMACPP_PORT` pointing at a port with nothing
+on it, discovery treats any `llama-server` as a llama.cpp runtime. Ollama 0.40 and
+later run their models through `llama-server`, so an agent started without it
+connected to the default Ollama's own runner (read-only `/health` and `/slots` in
+the 15 seconds observed) and would attach to the private runtime's runners too.
+Check with `lsof -nP -i -a -p <pid>`: loopback only, nothing to `:11434`, and no
+connection to any `llama-server` port.
+
+When you tidy up, stop the private processes **by PID**. `pkill -f "ollama serve"`
+also matches the default Ollama app.
 
 ## Fill in a scenario file
 
