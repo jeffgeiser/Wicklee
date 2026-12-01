@@ -15,6 +15,49 @@ written notes.
 
 ---
 
+## Unreleased — v0.16.1: stop attaching to Ollama's own runner
+
+No tag yet.
+
+### Fixed
+
+- **The agent no longer connects to Ollama's own `llama-server`.** Ollama 0.40 and
+  later run their models through a `llama-server`, and process discovery treated any
+  `llama-server` as a separate llama.cpp runtime. On such a host an agent connected
+  to the runner Ollama owns: in the 15 seconds observed it sent only read-only
+  `GET /health` and `GET /slots` requests. The llama.cpp idle probe sends
+  completions and is on by default, so it could have sent inference requests to that
+  runner directly, around Ollama. A `llama-server` is now skipped when an `ollama`
+  process is among its ancestors (the `ollama` binary or the Ollama app) or when its
+  executable sits in a directory named `ollama` or `Ollama.app`. Whole path
+  components only. A llama.cpp server you start yourself is still discovered, and the
+  agent logs each runner it ignores once.
+- Not affected: Ollama itself, vLLM, LM Studio and SGLang discovery.
+
+### If you run v0.16.0 or earlier on Ollama 0.40 or later
+
+The agent may be attached to Ollama's runner. Either of these stops it, and neither
+needs a new version:
+
+```toml
+# config.toml
+[probe]
+enabled = false          # stops all idle probes, including the llama.cpp one
+```
+
+or start the agent with `WICKLEE_LLAMACPP_PORT` set to a port with nothing on it,
+which pins the port and turns llama.cpp discovery off. Check what the agent is
+connected to with `lsof -nP -i -a -p <agent pid>`.
+
+If you do run your own `llama-server` and want it discovered after updating, nothing
+changes. If it lives in a directory named `ollama`, pin it with
+`WICKLEE_LLAMACPP_PORT` or `[runtime_ports] llamacpp = <port>`.
+
+Found by the first run of the 1b-class bench on a Mac mini
+(`docs/PHASE1_RESULTS.md`, "Isolation").
+
+---
+
 ## v0.16.0 — Local only: the hosted fleet view is gone
 
 **Install, or update (there is no self-update — see below):**

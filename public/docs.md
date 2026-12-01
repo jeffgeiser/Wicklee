@@ -872,6 +872,8 @@ Wicklee is sovereign by default:
 - vLLM (Linux)
 - llama.cpp / llama-box (macOS, Linux)
 
+A `llama-server` started by Ollama (an `ollama` ancestor process, or an executable inside an `ollama` or `Ollama.app` directory) is Ollama's own runner and is not treated as a separate llama.cpp runtime. A llama.cpp server you start yourself is still discovered; pin it with `WICKLEE_LLAMACPP_PORT` or `[runtime_ports] llamacpp` if it lives in a directory named `ollama`.
+
 ---
 
 ## Licensing

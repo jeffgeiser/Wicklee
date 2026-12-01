@@ -127,6 +127,76 @@ impl RuntimeSpec {
     }
 }
 
+// ── Ollama's own runners ──────────────────────────────────────────────────────
+
+/// Runtimes that are llama.cpp builds. Ollama 0.40 and later run their models
+/// through a `llama-server` of their own, so a process matching one of these is
+/// a standalone server only if Ollama did not start it.
+///
+/// Found on 2026-11-28: a private agent connected to the *default* Ollama's
+/// runner (read-only `/health` and `/slots` in the 15 seconds observed). The
+/// llama.cpp idle probe sends completions, so left alone an installed agent could
+/// have sent inference requests straight to a runner Ollama owns, around Ollama.
+const OLLAMA_EMBEDS: &[&str] = &["llamacpp", "llama-box"];
+
+/// Names of the processes that make up Ollama: the `ollama` binary (and
+/// `ollama.exe`), and the desktop app on macOS and Windows ("Ollama",
+/// "ollama app.exe").
+fn is_ollama_process_name(name: &str) -> bool {
+    let n = name.to_ascii_lowercase();
+    n == "ollama" || n.starts_with("ollama.") || n.starts_with("ollama ")
+}
+
+/// True when the executable lives in a directory that is exactly `ollama` or
+/// `Ollama.app`, which is where Ollama ships its runners
+/// (`/Applications/Ollama.app/Contents/Resources/`, `/usr/lib/ollama/`). Whole
+/// path components only: a user's `~/ollama-bench/llama-server` is not Ollama's.
+fn argv0_in_ollama_dir(cmd: &[String]) -> bool {
+    let Some(argv0) = cmd.first() else { return false };
+    argv0
+        .split(['/', '\\'])
+        .any(|c| {
+            let c = c.to_ascii_lowercase();
+            c == "ollama" || c == "ollama.app"
+        })
+}
+
+/// Whether a process that matched a llama.cpp spec is Ollama's own runner:
+/// started by Ollama (an `ollama` ancestor) or installed inside it. Pure, so the
+/// rule is testable without a process table.
+pub(crate) fn is_ollama_managed(cmd: &[String], ancestor_names: &[String]) -> bool {
+    ancestor_names.iter().any(|n| is_ollama_process_name(n)) || argv0_in_ollama_dir(cmd)
+}
+
+/// Names of a process's ancestors, nearest first. Capped, and stops on a missing
+/// parent, so a cycle or a vanished process cannot loop.
+fn ancestor_names(sys: &sysinfo::System, process: &sysinfo::Process) -> Vec<String> {
+    let mut names = Vec::new();
+    let mut cur = process.parent();
+    for _ in 0..8 {
+        let Some(pid) = cur else { break };
+        let Some(p) = sys.process(pid) else { break };
+        names.push(p.name().to_string());
+        cur = p.parent();
+    }
+    names
+}
+
+/// Each ignored runner is reported once, not on every scan.
+static IGNORED_RUNNERS: std::sync::Mutex<Option<std::collections::HashSet<u32>>> =
+    std::sync::Mutex::new(None);
+
+fn note_ignored_runner(pid: u32, spec: &str) {
+    let mut guard = IGNORED_RUNNERS.lock().unwrap();
+    if guard.get_or_insert_with(Default::default).insert(pid) {
+        eprintln!(
+            "[discovery] ignoring a {spec} process (pid {pid}): it is Ollama's own runner, not a \
+             standalone server. Set WICKLEE_{}_PORT or [runtime_ports] if you run one yourself.",
+            spec.to_ascii_uppercase().replace('-', "_"),
+        );
+    }
+}
+
 // ── Runtime registry ──────────────────────────────────────────────────────────
 
 /// All known inference runtimes.
@@ -486,6 +556,14 @@ pub fn scan_runtimes() -> HashMap<&'static str, u16> {
             }
             if !spec.matches(&name, &cmd) { continue; }
 
+            // Ollama's own runner is not a separate runtime to attach to.
+            if OLLAMA_EMBEDS.contains(&spec.name)
+                && is_ollama_managed(&cmd, &ancestor_names(&sys, process))
+            {
+                note_ignored_runner(pid, spec.name);
+                break;
+            }
+
             let explicit = spec.has_explicit_port(&cmd);
             let port     = spec.extract_port(&cmd);
 
@@ -685,5 +763,62 @@ mod vllm_flag_tests {
     fn dtype_auto_yields_none() {
         assert_eq!(normalize_vllm_dtype(None, Some("auto")), None);
         assert_eq!(normalize_vllm_dtype(None, None), None);
+    }
+}
+
+#[cfg(test)]
+mod ollama_runner_tests {
+    use super::*;
+
+    fn v(xs: &[&str]) -> Vec<String> { xs.iter().map(|s| s.to_string()).collect() }
+
+    /// The case from 2026-11-28: `llama-server` started by `ollama serve`.
+    #[test]
+    fn a_runner_started_by_ollama_is_ollamas() {
+        let cmd = v(&["llama-server", "--port", "51238", "-c", "4096"]);
+        assert!(is_ollama_managed(&cmd, &v(&["ollama", "launchd"])));
+        assert!(is_ollama_managed(&cmd, &v(&["ollama.exe", "explorer.exe"])));
+        // The macOS and Windows apps, and an ancestor several levels up.
+        assert!(is_ollama_managed(&cmd, &v(&["sh", "Ollama"])));
+        assert!(is_ollama_managed(&cmd, &v(&["wrapper", "ollama app.exe"])));
+    }
+
+    #[test]
+    fn a_runner_installed_inside_ollama_is_ollamas_even_without_the_parent() {
+        for argv0 in [
+            "/Applications/Ollama.app/Contents/Resources/llama-server",
+            "/usr/local/lib/ollama/llama-server",
+            "/usr/lib/ollama/runners/llama-server",
+            "C:\\Users\\me\\AppData\\Local\\Programs\\Ollama\\llama-server.exe",
+        ] {
+            assert!(is_ollama_managed(&v(&[argv0, "--port", "1"]), &[]), "{argv0}");
+        }
+    }
+
+    /// The point of the whole change: a real llama.cpp server must still be found.
+    #[test]
+    fn a_users_own_llama_server_is_not_ollamas() {
+        let cmd = v(&["/Users/me/llama.cpp/build/bin/llama-server", "--port", "8080", "-m", "x.gguf"]);
+        assert!(!is_ollama_managed(&cmd, &v(&["zsh", "Terminal", "launchd"])));
+        assert!(!is_ollama_managed(&cmd, &[]));
+        // Whole path components, not substrings.
+        assert!(!is_ollama_managed(&v(&["/home/me/ollama-bench/llama-server"]), &v(&["bash"])));
+        assert!(!is_ollama_managed(&v(&["/srv/not-ollama.app-tools/llama-server"]), &[]));
+        // Names that merely start with the letters are not Ollama.
+        assert!(!is_ollama_managed(&cmd, &v(&["ollama-proxy", "ollamafoo"])));
+    }
+
+    #[test]
+    fn an_empty_command_line_is_not_decided_by_the_path() {
+        assert!(!is_ollama_managed(&[], &v(&["bash"])));
+    }
+
+    #[test]
+    fn only_the_llama_cpp_family_is_screened() {
+        assert!(OLLAMA_EMBEDS.contains(&"llamacpp"));
+        assert!(OLLAMA_EMBEDS.contains(&"llama-box"));
+        for other in ["ollama", "vllm", "lmstudio", "sglang"] {
+            assert!(!OLLAMA_EMBEDS.contains(&other), "{other}");
+        }
     }
 }
