@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import fs from 'fs';
 import path from 'path';
 import { defineConfig, type Plugin } from 'vite';
@@ -148,6 +149,11 @@ const AGENT_VERSION =
 export default defineConfig(() => {
   return {
     define: { __APP_VERSION__: JSON.stringify(AGENT_VERSION) },
+    // vitest runs the dashboard's unit tests only. The Node programs under
+    // examples/ and scripts/ have `node --test` suites (`npm run test:node`);
+    // vitest's default pattern picked them up and failed with "No test suite
+    // found", which turned the Frontend CI job red.
+    test: { include: ['src/**/*.test.{ts,tsx}'] },
     server: {
       port: 3000,
       host: '0.0.0.0',

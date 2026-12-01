@@ -52,6 +52,12 @@ jobs:
       - name: Unit tests
         run: npx vitest run
 
+      # The Node programs in examples/ and the bench scenario loader. Kept out of
+      # vitest on purpose (see vite.config.ts); add a new suite to the list in
+      # package.json's test:node.
+      - name: Node tests (examples, bench loader)
+        run: npm run test:node
+
       # The build was never run in CI — only on the Cloudflare deploy — so a
       # postbuild failure (generate-static-pages.mjs guards, prerender.js
       # missing, a meta-swap probe not matching) surfaced only after merge.
