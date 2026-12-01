@@ -367,7 +367,9 @@ which pins the port and disables that discovery. Every run below used that
 setting. Without it the same discovery would also attach to the *private*
 runtime's runners and measure Ollama's models twice, under a second runtime
 label. The runbook and `scripts/bench/README.md` need that variable. The
-discovery itself is a W4 item.
+discovery itself was left for W4 when this was written, and was fixed afterwards
+(commit `171345e`, prepared for v0.16.1): a `llama-server` started by Ollama is now
+skipped. The workaround above is only needed on builds without that fix.
 
 ### Contexts, measured
 

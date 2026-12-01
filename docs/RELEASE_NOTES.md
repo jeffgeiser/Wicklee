@@ -15,9 +15,20 @@ written notes.
 
 ---
 
-## Unreleased — v0.16.1: stop attaching to Ollama's own runner
+## v0.16.1 — Stop attaching to Ollama's own runner
 
-No tag yet.
+**Install, or update (there is no self-update):**
+```powershell
+# Windows
+irm https://wicklee.dev/install.ps1 | iex
+```
+```bash
+# macOS / Linux
+curl -fsSL https://wicklee.dev/install.sh | bash
+```
+
+A single fix, for anyone running Ollama 0.40 or later. Everything else is as in
+v0.16.0 below.
 
 ### Fixed
 
