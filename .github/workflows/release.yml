@@ -154,13 +154,20 @@ jobs:
       - name: Install build prerequisites
         run: |
           export DEBIAN_FRONTEND=noninteractive
-          apt-get update -qq
-          apt-get install -y --no-install-recommends \
+          # archive.ubuntu.com and security.ubuntu.com timed out from this runner
+          # on every run from 2026-12-01 13:45 UTC (apt-get update fetched
+          # nothing, so no package could be found). Use the Azure mirror that
+          # GitHub-hosted runners sit next to, and retry. The arm64 job uses
+          # ports.ubuntu.com and was unaffected, so it keeps the default sources.
+          sed -i 's|http://archive.ubuntu.com|http://azure.archive.ubuntu.com|g; s|http://security.ubuntu.com|http://azure.archive.ubuntu.com|g' /etc/apt/sources.list
+          APT="-o Acquire::Retries=5 -o Acquire::http::Timeout=20"
+          apt-get $APT update -qq
+          apt-get $APT install -y --no-install-recommends \
             curl ca-certificates build-essential cmake pkg-config \
             libssl-dev git
           # Node 20 from NodeSource (ubuntu:20.04 ships Node 10)
-          curl -fsSL https://deb.nodesource.com/setup_20.x | bash -
-          apt-get install -y nodejs
+          curl -fsSL --retry 5 --retry-delay 3 https://deb.nodesource.com/setup_20.x | bash -
+          apt-get $APT install -y nodejs
 
       - uses: actions/checkout@v4
 
