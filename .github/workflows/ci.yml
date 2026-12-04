@@ -36,7 +36,7 @@ jobs:
       # field the agent sends exists in the frontend type. An inline copy of the
       # ladder had already drifted to grey below 1 while only the written
       # instruction guarded it.
-      - name: Invariants (WES scale, MetricsPayload sync)
+      - name: Invariants (scripts/check-invariants.mjs)
         run: npm run check:invariants
 
       - name: Typecheck

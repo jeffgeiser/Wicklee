@@ -416,4 +416,33 @@ mod tests {
     fn bare_idle() {
         assert_eq!(compute_inference_state(&idle_signals()), InferenceState::Idle);
     }
+
+    /// Pins every hardware ground-truth threshold at its edge: the value itself
+    /// does not cross, the next step does. These came from measured hardware
+    /// (probe GPU residency tops out near 60% on Apple Silicon; inference drives
+    /// it to 99%; M4 idle board power reads 0.2–0.4 W), and a test that only
+    /// probes at 99% would let any of them drift unnoticed.
+    #[test]
+    fn hardware_thresholds_are_frozen() {
+        let loaded = || HardwareSignals { ai_runtime_loaded: true, ai_model_loaded: true, ..idle_signals() };
+        let live = |s: HardwareSignals| compute_inference_state(&s) == InferenceState::Live;
+
+        assert!(!live(HardwareSignals { apple_gpu_pct: Some(20.0), ..loaded() }));
+        assert!(live(HardwareSignals { apple_gpu_pct: Some(20.1), ..loaded() }));
+        assert!(!live(HardwareSignals { soc_power_w: Some(8.0), ..loaded() }));
+        assert!(live(HardwareSignals { soc_power_w: Some(8.1), ..loaded() }));
+        assert!(!live(HardwareSignals { ane_power_w: Some(0.5), ..loaded() }));
+        assert!(live(HardwareSignals { ane_power_w: Some(0.51), ..loaded() }));
+        assert!(!live(HardwareSignals { nvidia_power_w: Some(40.0), ..loaded() }));
+        assert!(live(HardwareSignals { nvidia_power_w: Some(40.1), ..loaded() }));
+
+        let after_probe = || HardwareSignals { recent_probe: true, ..loaded() };
+        assert!(!live(HardwareSignals { apple_gpu_pct: Some(74.9), ..after_probe() }));
+        assert!(live(HardwareSignals { apple_gpu_pct: Some(75.0), ..after_probe() }));
+        assert!(live(HardwareSignals { nvidia_gpu_pct: Some(75.0), nvidia_vram_mb: Some(1), ..after_probe() }));
+
+        let ago = |s: u64| Some(std::time::Instant::now() - std::time::Duration::from_secs(s));
+        assert!(live(HardwareSignals { last_user_request_ts: ago(14), ..idle_signals() }));
+        assert!(!live(HardwareSignals { last_user_request_ts: ago(16), ..idle_signals() }));
+    }
 }

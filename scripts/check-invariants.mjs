@@ -156,10 +156,121 @@ async function checkPayloadSync() {
   }
 }
 
+// ── 4. unsafe stays where it is ──────────────────────────────────────────────
+//
+// The written rule was "no unsafe except NVML bindings", and it was already
+// false: config.rs and main.rs call libc for the uid and home directory. So the
+// rule is the reviewed list below. A new unsafe block, in any file, fails until
+// someone adds it here on purpose.
+const UNSAFE_ALLOWED = {
+  'agent/src/samplers.rs': 2, // NVML: dlopen and the library handle
+  'agent/src/config.rs': 3,   // libc getuid / getpwuid for the invoking user's home
+  'agent/src/main.rs': 1,     // libc getuid for the root check
+};
+
+async function checkUnsafe() {
+  const counts = {};
+  for (const f of await walk('agent/src', ['.rs'])) {
+    const n = [...(await read(f)).matchAll(/\bunsafe\s+(?:\{|fn\b|impl\b)/g)].length;
+    if (n) counts[f] = n;
+  }
+  for (const [f, n] of Object.entries(counts)) {
+    const allowed = UNSAFE_ALLOWED[f] ?? 0;
+    if (n > allowed) fail('unsafe', `${f} has ${n} unsafe block(s), ${allowed} reviewed`);
+  }
+  for (const [f, n] of Object.entries(UNSAFE_ALLOWED)) {
+    if ((counts[f] ?? 0) < n) fail('unsafe', `${f} now has ${counts[f] ?? 0} unsafe block(s); lower UNSAFE_ALLOWED to match`);
+  }
+}
+
+// ── 5. Every agent route is in the discovery files ───────────────────────────
+//
+// llms.txt, llms-full.txt, api.md and openapi.json are what other agents read
+// to find the API. The rule to keep them in sync had drifted badly by the time
+// it became this check, so the existing gaps are listed and may only shrink: a
+// new route must appear in all four.
+const DISCOVERY = ['public/llms.txt', 'public/llms-full.txt', 'public/api.md', 'public/openapi.json'];
+const ROUTE_GAPS = {
+  '/api/chat': 'all',              // Ollama passthrough, not Wicklee's API
+  '/api/generate': ['public/llms.txt', 'public/api.md', 'public/openapi.json'], // Ollama passthrough
+  '/probe': 'all',                 // internal
+  '/ws': ['public/openapi.json'],
+  '/api/health': ['public/llms-full.txt'],
+  '/api/metrics/snapshot': ['public/llms-full.txt', 'public/api.md', 'public/openapi.json'],
+  '/api/deployment-profile': ['public/api.md', 'public/openapi.json'],
+  '/api/insights/dismiss': ['public/llms.txt', 'public/openapi.json'],
+  '/api/insights/dismissed': ['public/llms.txt', 'public/openapi.json'],
+  ...Object.fromEntries([
+    '/api/cost-by-model', '/api/events/history', '/api/events/recent', '/api/explain-slowdown',
+    '/api/export', '/api/history', '/api/metrics', '/api/model-candidates', '/api/model-comparison',
+    '/api/model-switches', '/api/observations', '/api/profile', '/api/tags', '/api/traces',
+  ].map((r) => [r, ['public/openapi.json']])),
+};
+
+async function checkDiscoveryRoutes() {
+  const routes = new Set();
+  for (const f of await walk('agent/src', ['.rs'])) {
+    for (const m of (await read(f)).matchAll(/\.route\(\s*"([^"]+)"/g)) {
+      routes.add(m[1].replace(/\{[^}]+\}|:[a-z_]+/g, '').replace(/\/+$/, ''));
+    }
+  }
+  const docs = Object.fromEntries(await Promise.all(DISCOVERY.map(async (d) => [d, await read(d)])));
+  for (const r of routes) {
+    const gap = ROUTE_GAPS[r];
+    for (const d of DISCOVERY) {
+      if (docs[d].includes(r)) {
+        if (gap === 'all' || gap?.includes(d)) {
+          fail('discovery', `${r} is now in ${d}; remove that entry from ROUTE_GAPS`);
+        }
+      } else if (!(gap === 'all' || gap?.includes(d))) {
+        fail('discovery', `${r} is served by the agent but missing from ${d}`);
+      }
+    }
+  }
+  for (const r of Object.keys(ROUTE_GAPS)) {
+    if (!routes.has(r)) fail('discovery', `${r} is in ROUTE_GAPS but no longer a route; remove it`);
+  }
+}
+
+// ── 6. The dashboard is dark-only ────────────────────────────────────────────
+//
+// A theme toggle was removed in v0.7.10 on purpose (palette, audience, cost).
+// Light mode may be respected on marketing pages under src/site/ only.
+async function checkDarkOnly() {
+  if (!/<html[^>]*class="[^"]*\bdark\b/.test(await read('index.html'))) {
+    fail('dark-only', 'index.html no longer sets class="dark" on <html>');
+  }
+  for (const f of await walk('src', ['.ts', '.tsx'])) {
+    if (f.startsWith('src/site/')) continue;
+    const src = await read(f);
+    if (/prefers-color-scheme|classList\.(?:remove|toggle)\(\s*['"]dark['"]/.test(src)) {
+      fail('dark-only', `${f} switches or reads the colour scheme; the dashboard stays dark`);
+    }
+  }
+}
+
+// ── 7. Every node --test suite is run ────────────────────────────────────────
+//
+// CI's Node 20 does not expand globs for `node --test`, so test:node lists its
+// files by name, and a suite left off the list never runs. Vitest takes only
+// src/**/*.test.{ts,tsx}, so nothing else would catch it.
+async function checkNodeTestsListed() {
+  const script = JSON.parse(await read('package.json')).scripts?.['test:node'] ?? '';
+  for (const dir of ['examples', 'scripts']) {
+    for (const f of await walk(dir, ['.test.mjs'])) {
+      if (!script.includes(f)) fail('node-tests', `${f} is not in package.json's test:node, so it never runs`);
+    }
+  }
+}
+
 // ── run ──────────────────────────────────────────────────────────────────────
 await checkWesLadder();
 await checkWesThresholds();
 await checkPayloadSync();
+await checkUnsafe();
+await checkDiscoveryRoutes();
+await checkDarkOnly();
+await checkNodeTestsListed();
 
 if (failures.length) {
   console.error(`[check-invariants] ${failures.length} failure(s):\n`);
@@ -168,4 +279,4 @@ if (failures.length) {
   process.exit(1);
 }
 for (const s of skipped) console.log(`[check-invariants] skipped — ${s}`);
-console.log('[check-invariants] OK — WES ladder, WES thresholds, MetricsPayload sync.');
+console.log('[check-invariants] OK — WES ladder, WES thresholds, MetricsPayload sync, unsafe, discovery routes, dark-only, node tests listed.');
