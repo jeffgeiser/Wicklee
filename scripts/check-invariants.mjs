@@ -271,7 +271,6 @@ async function checkNodeTestsListed() {
 // already existed. Those copies are listed and may only shrink.
 const POWER_CHAIN_ALLOWED = {
   'agent/src/store.rs': 1,     // gpu_power_w history column (nvidia first)
-  'agent/src/model_fit.rs': 1, // falls back to 0.0, an invented number
 };
 async function checkBoardPower() {
   const counts = {};

@@ -16,7 +16,7 @@ pub(crate) struct CatalogVariant {
 pub(crate) struct HardwareProfile {
     pub(crate) vram_mb: u64,
     pub(crate) chip_name: Option<String>,
-    pub(crate) power_budget_w: f32,
+    pub(crate) power_budget_w: Option<f32>,
     pub(crate) thermal_state: String,
 }
 
@@ -277,6 +277,7 @@ pub(crate) async fn handle_model_candidates(
     axum::extract::Extension(apple_m): axum::extract::Extension<Arc<Mutex<AppleSiliconMetrics>>>,
     axum::extract::Extension(nvidia_m): axum::extract::Extension<Arc<Mutex<NvidiaMetrics>>>,
     axum::extract::Extension(wes_m): axum::extract::Extension<Arc<Mutex<WesMetrics>>>,
+    axum::extract::Extension(rapl_m): axum::extract::Extension<Arc<Mutex<Option<f32>>>>,
 ) -> impl IntoResponse {
     let search = params.get("search").filter(|s| !s.trim().is_empty()).cloned();
     let limit: usize = params.get("limit").and_then(|v| v.parse().ok()).unwrap_or(20).min(200);
@@ -296,7 +297,8 @@ pub(crate) async fn handle_model_candidates(
         gpu_vram
     };
 
-    let power_w = apple.soc_power_w.or(nvidia.nvidia_power_draw_w).unwrap_or(0.0);
+    let rapl = rapl_m.lock().map(|g| *g).unwrap_or(None);
+    let power_w = crate::metrics::board_power_w(apple.soc_power_w, nvidia.nvidia_power_draw_w, rapl);
     let penalty  = wes.penalty_avg.unwrap_or(1.0);
     let thermal  = if penalty < 1.1 { "Normal" } else if penalty < 1.3 { "Fair" } else if penalty < 1.8 { "Serious" } else { "Critical" };
     let chip     = apple.gpu_name.clone().or(nvidia.nvidia_gpu_name.clone());
@@ -363,7 +365,7 @@ pub(crate) async fn handle_model_candidates(
         "hardware": {
             "vram_mb":       vram_mb,
             "chip":          chip,
-            "power_budget_w": (power_w * 10.0).round() / 10.0,
+            "power_budget_w": power_w.map(|w| (w * 10.0).round() / 10.0),
             "thermal_state": thermal,
         },
         "models": models,

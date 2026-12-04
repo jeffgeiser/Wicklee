@@ -59,7 +59,7 @@ interface ModelResult {
 interface HardwareInfo {
   vram_mb:       number;
   chip:          string | null;
-  power_budget_w: number;
+  power_budget_w: number | null;
   thermal_state: string;
 }
 
