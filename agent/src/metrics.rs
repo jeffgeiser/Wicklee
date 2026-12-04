@@ -533,6 +533,16 @@ pub(crate) struct MetricsPayload {
 /// Tuple: (baseline_tps, baseline_wes, sample_count).
 pub(crate) type ModelBaselineCache = Arc<Mutex<Option<(f32, f32, u32)>>>;
 
+/// The node's total board power: Apple SoC (CPU+GPU+ANE), else NVIDIA board
+/// draw, else RAPL package power. Use this wherever "how much is the node
+/// drawing" is meant. `cpu_power_w` is only the CPU cluster on Apple Silicon.
+/// Readings pass through untouched: M4 idle board power genuinely reads
+/// 0.2–0.4 W, so a plausibility floor would discard real data. `None` means no
+/// sensor, never zero.
+pub(crate) fn board_power_w(apple_soc: Option<f32>, nvidia: Option<f32>, rapl: Option<f32>) -> Option<f32> {
+    apple_soc.or(nvidia).or(rapl)
+}
+
 /// Latest JSON frame published by the metrics broadcaster. Backs the one-shot
 /// `GET /api/metrics/snapshot` (`/api/metrics` itself is an SSE stream, so
 /// `curl | jq` against it never terminates).
@@ -701,9 +711,7 @@ pub(crate) fn start_metrics_broadcaster(
                 ollama_proxy_avg_latency_ms: ollama.ollama_proxy_avg_latency_ms,
                 ollama_proxy_request_count:  ollama.ollama_proxy_request_count,
                 active_models: {
-                    let total_power = apple.soc_power_w
-                        .or(nvidia.nvidia_power_draw_w)
-                        .or(rapl_power);
+                    let total_power = board_power_w(apple.soc_power_w, nvidia.nvidia_power_draw_w, rapl_power);
                     let penalty = wes.penalty_avg.unwrap_or(1.0);
                     let total_vram: u64 = ollama.active_models.as_ref()
                         .map(|v| v.iter().filter_map(|m| m.vram_mb).sum()).unwrap_or(0);
@@ -821,6 +829,15 @@ pub(crate) async fn ws_session(mut socket: WebSocket, tx: broadcast::Sender<Stri
 #[cfg(test)]
 mod metrics_snapshot_tests {
     use super::*;
+
+    #[test]
+    fn board_power_keeps_sub_watt_readings_and_never_invents_zero() {
+        assert_eq!(board_power_w(Some(0.23), None, None), Some(0.23));
+        assert_eq!(board_power_w(Some(0.23), Some(80.0), Some(30.0)), Some(0.23));
+        assert_eq!(board_power_w(None, Some(80.0), Some(30.0)), Some(80.0));
+        assert_eq!(board_power_w(None, None, Some(30.0)), Some(30.0));
+        assert_eq!(board_power_w(None, None, None), None);
+    }
 
     #[tokio::test]
     async fn snapshot_returns_latest_broadcast_frame() {

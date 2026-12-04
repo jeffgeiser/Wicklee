@@ -263,6 +263,31 @@ async function checkNodeTestsListed() {
   }
 }
 
+// ── 8. Board power has one resolver ──────────────────────────────────────────
+//
+// metrics.rs `board_power_w` is the one place that decides which sensor is the
+// node's total draw. In an ablation eval, 4 of 9 agent runs wrote their own
+// chain and fell back to the CPU cluster, because four inconsistent copies
+// already existed. Those copies are listed and may only shrink.
+const POWER_CHAIN_ALLOWED = {
+  'agent/src/store.rs': 1,     // gpu_power_w history column (nvidia first)
+  'agent/src/model_fit.rs': 1, // falls back to 0.0, an invented number
+};
+async function checkBoardPower() {
+  const counts = {};
+  for (const f of await walk('agent/src', ['.rs'])) {
+    const n = [...(await read(f)).matchAll(/(?:soc_power_w|nvidia_power_draw_w)\s*\.or\(/g)].length;
+    if (n) counts[f] = n;
+  }
+  for (const [f, n] of Object.entries(counts)) {
+    const allowed = POWER_CHAIN_ALLOWED[f] ?? 0;
+    if (n > allowed) fail('board-power', `${f} chains power sensors itself; call metrics::board_power_w`);
+  }
+  for (const [f, n] of Object.entries(POWER_CHAIN_ALLOWED)) {
+    if ((counts[f] ?? 0) < n) fail('board-power', `${f} no longer chains power sensors; lower POWER_CHAIN_ALLOWED to match`);
+  }
+}
+
 // ── run ──────────────────────────────────────────────────────────────────────
 await checkWesLadder();
 await checkWesThresholds();
@@ -271,6 +296,7 @@ await checkUnsafe();
 await checkDiscoveryRoutes();
 await checkDarkOnly();
 await checkNodeTestsListed();
+await checkBoardPower();
 
 if (failures.length) {
   console.error(`[check-invariants] ${failures.length} failure(s):\n`);
@@ -279,4 +305,4 @@ if (failures.length) {
   process.exit(1);
 }
 for (const s of skipped) console.log(`[check-invariants] skipped — ${s}`);
-console.log('[check-invariants] OK — WES ladder, WES thresholds, MetricsPayload sync, unsafe, discovery routes, dark-only, node tests listed.');
+console.log('[check-invariants] OK — WES ladder, WES thresholds, MetricsPayload sync, unsafe, discovery routes, dark-only, node tests listed, board power.');
