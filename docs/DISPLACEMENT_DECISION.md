@@ -185,14 +185,20 @@ The DGX Spark is unified memory with an NVIDIA GPU, so it separates "unified" fr
 
 ## Experiments that could run before any second host
 
-1. **E0: record the memory state.** Add free memory, swap and memory pressure to every
-   transcript, per pair, in `headroom-margin.mjs` and the other bench scripts. Without
-   it, no result can be compared across runs or hosts. It is the cheapest and most
-   important change.
-2. **E1: a controlled free-memory sweep.** Hold one pair and one context fixed, vary
-   free memory with a memory-holding process, and record where, if anywhere, the outcome
+1. **E0: record the memory state. Built 2026-12-23.** Free memory, swap and memory
+   pressure (and `nvidia-smi` memory on NVIDIA) are now recorded by
+   `scripts/bench/lib/memstate.mjs`: per pair in `headroom-margin.mjs`, per scenario in
+   `fault-inject.mjs`, and at the start and end of every bench script. The parsers are
+   tested against macOS and Linux output, **but the macOS formats were written from
+   memory of the real commands and have not yet been checked on a Mac**: the first run
+   there must confirm they parse. Without this, no result can be compared across runs or
+   hosts.
+2. **E1: a controlled free-memory sweep. Tool built 2026-12-23, not yet run.**
+   `scripts/bench/memory-sweep.mjs` holds one pair and one context fixed, varies free
+   memory with a RAM-holding child process, and records where, if anywhere, the outcome
    flips. This tests point 3 directly. It could confirm or kill option 3's lead in an
-   afternoon.
+   afternoon. It deliberately consumes memory, so it has a hog cap, skips points when
+   the machine is already short, and always stops the hog.
 3. **E2: repeat the 15 November run now**, with E0 in place and swap low, to see whether
    the original bracket still crosses. If it does not, the "5 of 6" depended on memory
    state and every option above needs re-reading.

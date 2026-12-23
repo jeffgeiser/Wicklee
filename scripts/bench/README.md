@@ -9,6 +9,7 @@ here ships in the agent binary.
 | `fault-inject.mjs` | Step 8. Creates each condition the diagnostic rules are meant to catch, then asks the agent whether it caught it |
 | `reference-controller.mjs` | Step 8. Three policies choose a model for a workflow step; measures whether reading readiness changed the decision and whether that was worth anything |
 | `headroom-margin.mjs` | Step 9. Loads every ordered pair of declared models and records whether both stayed resident, against what readiness predicted. Exits non-zero on any optimistic prediction |
+| `memory-sweep.mjs` | E1. Holds one model pair and one context fixed, varies free system memory with a RAM-holding child process, and records whether both models stay resident. **Deliberately consumes memory on the machine it runs on**; read its header and run `--plan` first |
 | `acceptance.mjs` | Step 9. Runs the acceptance rows that fit one pass — reproducible, evidence, no side effects, overhead — and names the rows this host cannot answer rather than skipping them |
 
 Results from the maintainer's M4, with method and raw transcripts:
@@ -61,6 +62,22 @@ machine's (`node -p process.platform`), so a copied file cannot be run on the
 wrong hardware by mistake. The maintainer's M4 Mac mini is kept as
 `scenarios.m4.json` for the record behind `docs/PHASE1_RESULTS.md`; pass it with
 `--scenarios` on that machine.
+
+## Memory state in every transcript
+
+Every script records the memory state it ran in (`lib/memstate.mjs`): free and
+available memory, swap and memory pressure on macOS (`vm_stat`, `sysctl`,
+`memory_pressure`), `/proc/meminfo` and PSI on Linux, and `nvidia-smi` for a discrete
+NVIDIA GPU. Transcripts carry `env.memory_start` and `env.memory_end`;
+`headroom-margin.mjs` adds `memory.pair_start`, `after_first` and `after_second` to
+every pair, and `fault-inject.mjs` adds `memory.before` and `after` to every scenario.
+
+It exists because the same pair of models once evicted and then coexisted 35 minutes
+apart while free memory rose, and no earlier transcript could say what the memory
+state had been (`docs/DISPLACEMENT_DECISION.md`, E0). A tool that cannot be read is
+a `null` with an entry in `errors`, never a zero, and the reader never throws.
+`available_bytes` on macOS is an approximation (free + inactive + speculative
+pages); the raw page counts are kept so it can be recomputed.
 
 The rules are in `lib/scenarios.mjs` and tested with
 `node --test scripts/bench/lib/scenarios.test.mjs`.

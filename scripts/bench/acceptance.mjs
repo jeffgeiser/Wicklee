@@ -29,6 +29,7 @@
 // Run it against a runtime you can disturb. It loads and unloads models.
 
 import { loadScenarios, DEFAULT_SCENARIOS_PATH } from "./lib/scenarios.mjs";
+import { captureMemState, describeMemState } from "./lib/memstate.mjs";
 
 const args = process.argv.slice(2);
 function flag(name, fallback = undefined) {
@@ -296,6 +297,8 @@ const transcript = {
     throughput_without_agent: "needs the agent stopped and restarted; run by hand",
   },
 };
+transcript.env.memory_start = await captureMemState({ label: "run_start" });
+console.log(`memory at start: ${describeMemState(transcript.env.memory_start)}`);
 try {
   const { body } = await j(`${AGENT}/api/health`);
   transcript.env.agent_version = body.agent_version;
@@ -323,6 +326,7 @@ for (const name of chosen) {
   console.log(`    ${r.detail}`);
 }
 
+transcript.env.memory_end = await captureMemState({ label: "run_end" });
 transcript.finished_at = new Date().toISOString();
 await fs.writeFile(OUT, JSON.stringify(transcript, null, 2));
 

@@ -559,7 +559,7 @@ host in the plan has not been run.
 | Readiness correct | 1 of 6 | 6 of 6 | 6 of 6 | |
 | Largest pair that coexisted | 9.32 GB | 3.10 GB | 8.22 GB | |
 | Smallest attempt that evicted | 9.03 GB | none | none | |
-| Free memory or swap recorded | **no** | **no** | **no** | needed (E0) |
+| Free memory or swap recorded | **no** | **no** | **no** | yes, from 2026-12-23 (E0) |
 | `headroom-margin.mjs` exit | non-zero | 0 | 0 | |
 
 What the table says: the only run that produced evictions is the one with the larger

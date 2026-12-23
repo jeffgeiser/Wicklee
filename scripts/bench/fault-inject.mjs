@@ -27,6 +27,7 @@
 // transcript holds the whole /v1/inspect body for working out why.
 
 import { loadScenarios, DEFAULT_SCENARIOS_PATH } from "./lib/scenarios.mjs";
+import { captureMemState, describeMemState } from "./lib/memstate.mjs";
 
 const args = process.argv.slice(2);
 function flag(name, fallback = undefined) {
@@ -470,6 +471,8 @@ const transcript = {
   env: {},
   results: {},
 };
+transcript.env.memory_start = await captureMemState({ label: "run_start" });
+console.log(`memory at start: ${describeMemState(transcript.env.memory_start)}`);
 
 try {
   const { body } = await j(`${AGENT}/api/health`);
@@ -491,6 +494,7 @@ for (const name of chosen) {
   process.stdout.write(`${name} … `);
   const started = Date.now();
   let result;
+  let memBefore = null;
   try {
     const before = await inspect().catch(() => ({ findings: [] }));
     preexisting = (before.findings ?? [])
@@ -498,11 +502,13 @@ for (const name of chosen) {
         ["cpu_split", "context_reset", "eviction_churn", "expiry_reload", "baseline_regression"].includes(f.rule),
       )
       .map((f) => f.rule);
+    memBefore = await captureMemState({ label: `${name}:before` });
     result = await scenarios[name].run();
   } catch (e) {
     result = { status: "error", detail: e.message };
   }
   result.took_s = Math.round((Date.now() - started) / 100) / 10;
+  result.memory = { before: memBefore, after: await captureMemState({ label: `${name}:after` }) };
   result.expects = scenarios[name].expects;
   transcript.results[name] = result;
   console.log(`${result.status} (${result.took_s}s)`);
@@ -516,6 +522,7 @@ try {
   transcript.final_inspect = await inspect();
 } catch { /* already reported */ }
 
+transcript.env.memory_end = await captureMemState({ label: "run_end" });
 transcript.finished_at = new Date().toISOString();
 await fs.writeFile(OUT, JSON.stringify(transcript, null, 2));
 

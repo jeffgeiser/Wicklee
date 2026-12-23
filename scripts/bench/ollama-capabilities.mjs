@@ -20,6 +20,7 @@
 // host. Run it against an Ollama instance you control, with the Wicklee agent's
 // probe stopped or disabled, or the probe's own resets will pollute V3 and V5.
 
+import { captureMemState, describeMemState } from "./lib/memstate.mjs";
 const NS_PER_MS = 1e6;
 const args = process.argv.slice(2);
 
@@ -47,6 +48,8 @@ if (!PASSIVE && /:11434(\/|$)/.test(BASE) && !args.includes("--allow-default-run
 }
 
 const transcript = { base_url: BASE, started_at: new Date().toISOString(), passive: PASSIVE, env: {}, raw: {}, findings: {} };
+transcript.env.memory_start = await captureMemState({ label: "run_start" });
+console.log(`memory at start: ${describeMemState(transcript.env.memory_start)}`);
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -382,6 +385,7 @@ async function v9(model, tagModels) {
   if (run("V4")) await v4(model, big);
   if (run("V6")) await v6(model);
 
+  transcript.env.memory_end = await captureMemState({ label: "run_end" });
   transcript.finished_at = new Date().toISOString();
   const fs = await import("node:fs");
   fs.writeFileSync(OUT, JSON.stringify(transcript, null, 2));

@@ -42,6 +42,7 @@
 // control.
 
 import { loadScenarios, DEFAULT_SCENARIOS_PATH } from "./lib/scenarios.mjs";
+import { captureMemState, describeMemState } from "./lib/memstate.mjs";
 
 const args = process.argv.slice(2);
 function flag(name, fallback = undefined) {
@@ -450,6 +451,8 @@ const transcript = {
   env: {},
   runs: [],
 };
+transcript.env.memory_start = await captureMemState({ label: "run_start" });
+console.log(`memory at start: ${describeMemState(transcript.env.memory_start)}`);
 try {
   const { body } = await j(`${AGENT}/api/health`);
   transcript.env.agent_version = body.agent_version;
@@ -543,6 +546,7 @@ transcript.verdict_vs_smallest_first =
           `${cheap.displaced_in_use}/${cheap.runs}.`,
       };
 
+transcript.env.memory_end = await captureMemState({ label: "run_end" });
 transcript.finished_at = new Date().toISOString();
 await fs.writeFile(OUT, JSON.stringify(transcript, null, 2));
 

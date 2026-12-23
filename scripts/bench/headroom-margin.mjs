@@ -28,6 +28,7 @@
 // margin can be set from measurements rather than from one M4.
 
 import { loadScenarios, DEFAULT_SCENARIOS_PATH } from "./lib/scenarios.mjs";
+import { captureMemState, describeMemState } from "./lib/memstate.mjs";
 
 const args = process.argv.slice(2);
 function flag(name, fallback = undefined) {
@@ -127,6 +128,11 @@ const transcript = {
   env: {},
   pairs: [],
 };
+// The memory state every outcome below happened in. A pair that evicts under one
+// state and coexists under another is only explicable if the state was recorded.
+transcript.env.memory_start = await captureMemState({ label: "run_start" });
+console.log(`  memory at start: ${describeMemState(transcript.env.memory_start)}`);
+console.log("");
 try {
   transcript.env.agent_version = (await j(`${AGENT}/api/health`)).body.agent_version;
 } catch { /* reported by the first pair */ }
@@ -140,6 +146,7 @@ for (const [a, b] of pairs) {
   // Start from nothing resident, so the pair is the only thing in memory.
   for (const m of MODELS) await unload(m.name);
   await sleep(1500);
+  const memPairStart = await captureMemState({ label: "pair_start" });
 
   // First model, then make it recently used so readiness reports it in use —
   // which is the state the displacement question is actually asked in.
@@ -147,12 +154,14 @@ for (const [a, b] of pairs) {
   await sleep(9000);
 
   const first = (await ps()).find((m) => nameOf(m) === a.name);
+  const memAfterFirst = await captureMemState({ label: "after_first" });
   const predicted = await predict(b.name).catch((e) => ({ error: e.message }));
 
   await generate(b.name, { num_predict: 2 });
   await sleep(1500);
 
   const after = await ps();
+  const memAfterSecond = await captureMemState({ label: "after_second" });
   const names = after.map(nameOf);
   const both = names.includes(a.name) && names.includes(b.name);
   const total = after.reduce((s, m) => s + (m.size ?? 0), 0);
@@ -173,6 +182,9 @@ for (const [a, b] of pairs) {
     total_bytes_after: total,
     // The number the margin question turns on: what the two would have needed
     // together, from the first model's measured size and the second's.
+    // Free memory, swap and pressure at three points, so an outcome can be set
+    // against the state it happened in (docs/DISPLACEMENT_DECISION.md, E0).
+    memory: { pair_start: memPairStart, after_first: memAfterFirst, after_second: memAfterSecond },
     attempted_total_bytes:
       (first?.size ?? 0) + (after.find((m) => nameOf(m) === b.name)?.size ?? 0),
     verdict: both
@@ -188,7 +200,7 @@ for (const [a, b] of pairs) {
     `${both ? "both resident" : "evicted"}  ` +
       `predicted ${predicted.readiness ?? "?"} (${predicted.fit_basis ?? "?"}, ` +
       `${GB(predicted.footprint_bytes ?? 0)}GB into ${GB(predicted.headroom_bytes ?? 0)}GB free) ` +
-      `→ ${row.verdict}`,
+      `→ ${row.verdict}  [${describeMemState(memPairStart)}]`,
   );
 }
 
@@ -213,6 +225,7 @@ transcript.bracket = {
 
 const tally = transcript.pairs.reduce((acc, p) => ({ ...acc, [p.verdict]: (acc[p.verdict] ?? 0) + 1 }), {});
 transcript.summary = tally;
+transcript.env.memory_end = await captureMemState({ label: "run_end" });
 transcript.finished_at = new Date().toISOString();
 await fs.writeFile(OUT, JSON.stringify(transcript, null, 2));
 
