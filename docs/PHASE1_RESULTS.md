@@ -539,3 +539,35 @@ Raw:
 [`bench-acceptance-m4-1b-2026-11-28.json`](bench-acceptance-m4-1b-2026-11-28.json).
 The verify runs, the eviction bisection and the dispatcher run were done by hand
 and are quoted here; they have no transcript.
+
+---
+
+## Host comparison
+
+2026-12-23. The runs above side by side, for the displacement decision in
+[`DISPLACEMENT_DECISION.md`](DISPLACEMENT_DECISION.md). **There is still one physical
+host.** The three rows are one M4 Mac mini with two model classes, and the second
+host in the plan has not been run.
+
+| | M4, 4B to 9B models | M4, 1b-class, context 8192 | M4, 1b-class, context 131072 | Second host |
+| --- | --- | --- | --- | --- |
+| Date | 2026-11-15 | 2026-11-28 | 2026-11-28 | not run |
+| Models | `qwen3.5:4b`, `qwen3.5:9b`, `llama3.1:8b` | `llama3.2:1b`, `qwen2.5:1.5b`, `gemma3:1b` | same | |
+| Headroom source | `apple_wired_limit`, 12.88 GB | `apple_wired_limit`, 12.88 GB | same | NVML is expected for NVIDIA |
+| Ordered pairs | 6 | 6 | 6 | |
+| Pairs that evicted | **5** | 0 | 0 | |
+| Readiness correct | 1 of 6 | 6 of 6 | 6 of 6 | |
+| Largest pair that coexisted | 9.32 GB | 3.10 GB | 8.22 GB | |
+| Smallest attempt that evicted | 9.03 GB | none | none | |
+| Free memory or swap recorded | **no** | **no** | **no** | needed (E0) |
+| `headroom-margin.mjs` exit | non-zero | 0 | 0 | |
+
+What the table says: the only run that produced evictions is the one with the larger
+models, and it is also the only one whose outcome cannot be compared with a memory
+state, because none was recorded. The 1b runs agree with readiness only because nothing
+evicted. A hand-run bisection in the 1b section found the same pair evicting and then
+coexisting 35 minutes apart as free memory rose, which is why the memory state matters.
+
+Transcripts: [`bench-headroom-m4-2026-11-15.json`](bench-headroom-m4-2026-11-15.json),
+[`bench-headroom-m4-1b-2026-11-28.json`](bench-headroom-m4-1b-2026-11-28.json),
+[`bench-headroom-ctx131072-m4-1b-2026-11-28.json`](bench-headroom-ctx131072-m4-1b-2026-11-28.json).
