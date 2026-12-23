@@ -25,7 +25,9 @@
 //   - the hog is capped (default 40% of RAM; --max-hog-gb can change that but
 //     never above 80% of RAM);
 //   - a point is SKIPPED, not run, if the machine is already short of memory;
-//   - the hog is stopped on every exit path, including Ctrl-C and errors;
+//   - the hog is stopped on every exit path, including Ctrl-C and errors, and it
+//     exits by itself within a second if this process is killed outright, and
+//     after 15 minutes regardless;
 //   - run it on a machine you can leave alone, with nothing you care about open.
 //
 // It loads and unloads models on the target runtime: point it at a private one.
@@ -148,8 +150,17 @@ export function summarize(points) {
 
 // ── the hog ───────────────────────────────────────────────────────────────────
 
-const HOG_SOURCE = `
+// The hog must not outlive the sweep. The parent stops it on every exit it can
+// catch, but a hard kill (kill -9, a closed terminal, a dropped remote session)
+// cannot be caught, and nothing reaps an orphan on macOS. So the hog watches its
+// parent itself and exits within a second of it disappearing, and it also has a
+// hard lifetime, so even a stuck parent cannot hold the memory for long.
+const HOG_MAX_LIFETIME_S = 900;
+export const HOG_SOURCE = `
 const gb = Number(process.argv[1]);
+const parent = Number(process.argv[2]);
+setInterval(() => { try { process.kill(parent, 0); } catch { process.exit(0); } }, 1000);
+setTimeout(() => process.exit(0), ${HOG_MAX_LIFETIME_S} * 1000);
 const chunk = 64 * 1024 * 1024;
 const bufs = [];
 let left = Math.round(gb * 1024 ** 3);
@@ -166,7 +177,7 @@ setInterval(() => { for (const b of bufs) b[0] ^= 1; }, 1000); // keep it reside
 
 function startHog(gb) {
   if (gb === 0) return { stop: () => {}, ready: Promise.resolve() };
-  const child = spawn(process.execPath, ["-e", HOG_SOURCE, String(gb)], { stdio: ["ignore", "pipe", "inherit"] });
+  const child = spawn(process.execPath, ["-e", HOG_SOURCE, String(gb), String(process.pid)], { stdio: ["ignore", "pipe", "inherit"] });
   const ready = new Promise((resolve, reject) => {
     let buf = "";
     child.stdout.on("data", (d) => { buf += d; if (buf.includes("READY")) resolve(); });

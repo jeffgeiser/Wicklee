@@ -9,7 +9,7 @@ here ships in the agent binary.
 | `fault-inject.mjs` | Step 8. Creates each condition the diagnostic rules are meant to catch, then asks the agent whether it caught it |
 | `reference-controller.mjs` | Step 8. Three policies choose a model for a workflow step; measures whether reading readiness changed the decision and whether that was worth anything |
 | `headroom-margin.mjs` | Step 9. Loads every ordered pair of declared models and records whether both stayed resident, against what readiness predicted. Exits non-zero on any optimistic prediction |
-| `memory-sweep.mjs` | E1. Holds one model pair and one context fixed, varies free system memory with a RAM-holding child process, and records whether both models stay resident. **Deliberately consumes memory on the machine it runs on**; read its header and run `--plan` first |
+| `memory-sweep.mjs` | E1. Holds one model pair and one context fixed, varies free system memory with a RAM-holding child process, and records whether both models stay resident. **Deliberately consumes memory on the machine it runs on**; read its header and run `--plan` first. The memory-holding child exits by itself within a second if the sweep is killed outright (a closed terminal, a dropped remote session), and after 15 minutes regardless |
 | `acceptance.mjs` | Step 9. Runs the acceptance rows that fit one pass — reproducible, evidence, no side effects, overhead — and names the rows this host cannot answer rather than skipping them |
 
 Results from the maintainer's M4, with method and raw transcripts:

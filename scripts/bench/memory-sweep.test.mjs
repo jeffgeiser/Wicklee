@@ -1,7 +1,8 @@
 // node --test scripts/bench/memory-sweep.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import { rng, buildPlan, hogCapGb, checkHogSizes, skipReason, summarize } from "./memory-sweep.mjs";
+import { spawn } from "node:child_process";
+import { rng, buildPlan, hogCapGb, checkHogSizes, skipReason, summarize, HOG_SOURCE } from "./memory-sweep.mjs";
 
 const GIB = 1024 ** 3;
 
@@ -54,4 +55,26 @@ test("summarize rolls up by hog size and finds where the outcome changes", () =>
   const flat = summarize([pt(0, true, 6), pt(4, true, 2)]);
   assert.equal(flat.first_hog_gb_where_outcome_differs, null, "no flip is a result too");
   assert.equal(summarize([]).baseline_outcome, null);
+});
+
+test("the hog exits by itself when its parent is killed outright", async () => {
+  // A parent that starts a tiny hog and prints its pid, then is killed with SIGKILL,
+  // which no signal handler can catch. The hog must notice and exit on its own.
+  const parentSrc = `
+    const { spawn } = require("node:child_process");
+    const hog = spawn(process.execPath, ["-e", ${JSON.stringify(HOG_SOURCE)}, "0.01", String(process.pid)], { stdio: "ignore" });
+    console.log(hog.pid);
+    setInterval(() => {}, 1000);`;
+  const parent = spawn(process.execPath, ["-e", parentSrc], { stdio: ["ignore", "pipe", "inherit"] });
+  const hogPid = await new Promise((resolve, reject) => {
+    parent.stdout.once("data", (d) => resolve(Number(String(d).trim())));
+    parent.once("exit", () => reject(new Error("parent exited before printing the hog pid")));
+  });
+  const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+  assert.ok(alive(hogPid), "the hog should be running before the parent is killed");
+  parent.kill("SIGKILL");
+  let gone = false;
+  for (let i = 0; i < 60 && !gone; i++) { await new Promise((r) => setTimeout(r, 100)); gone = !alive(hogPid); }
+  if (!gone) { try { process.kill(hogPid, "SIGKILL"); } catch { /* ignore */ } }
+  assert.ok(gone, "the hog was still alive 6 s after its parent was killed");
 });
