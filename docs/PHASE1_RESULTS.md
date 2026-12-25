@@ -571,3 +571,69 @@ coexisting 35 minutes apart as free memory rose, which is why the memory state m
 Transcripts: [`bench-headroom-m4-2026-11-15.json`](bench-headroom-m4-2026-11-15.json),
 [`bench-headroom-m4-1b-2026-11-28.json`](bench-headroom-m4-1b-2026-11-28.json),
 [`bench-headroom-ctx131072-m4-1b-2026-11-28.json`](bench-headroom-ctx131072-m4-1b-2026-11-28.json).
+
+## Memory sweep (E1), 2026-12-25
+
+E1 of `docs/DISPLACEMENT_DECISION.md`: hold the pair and the context fixed, vary free
+memory, and see whether the outcome flips.
+
+**Setup.** M4 Mac mini, 16 GB. Private Ollama 0.40.21 on `:11999`, private agent 0.16.1 on
+`:7999`. `llama3.2:1b` loaded and used, then `qwen2.5:1.5b`, both asked for `num_ctx` 131072
+(Ollama's log shows 32768 for `qwen2.5:1.5b`). Baseline on 2026-12-24 with no hog; sweep on
+2026-12-25 with 0 to 4 GB held, 3 runs each, seed `20261224`, default 6 GB cap. The macOS
+memory readers were first checked against real output (E0): every parsed field matched and
+`errors` was empty. Swap was 296 MB of 1,024 MB before the sweep and 441 MB after. No point
+was skipped.
+
+| Hog GB | Runs | Both resident | Evicted | Script's `available` after hog, GB |
+| --- | --- | --- | --- | --- |
+| 0 (baseline) | 3 | 3 | 0 | 5.4, 7.6, 7.5 |
+| 0 | 3 | 2 | 1 | 7.5, 7.1, 7.4 |
+| 1 | 3 | 0 | 3 | 6.1, 6.5, 6.9 |
+| 2 | 3 | 0 | 3 | 4.9, 5.7, 6.2 |
+| 3 | 3 | 0 | 3 | 5.8, 5.6, 5.7 |
+| 4 | 3 | 0 | 3 | 5.2, 4.9, 4.5 |
+
+**Does the outcome depend on free memory? Yes, on this host.** With no hog the pair
+coexisted in 5 of 6 runs. With any hog it coexisted in 0 of 12. The majority outcome changed
+at 1 GB, and only 0 GB was mixed. Every eviction removed `llama3.2:1b`, the model just used.
+
+**What Ollama looked at.** The private runtime's log has one scheduler decision per run,
+"fits alongside" (5) or "predicted to exceed available memory, evicting" (13), matching the
+outcome in all 18:
+
+| Outcome | `system_free` at the decision, GiB |
+| --- | --- |
+| Both resident | 2.7, 2.9, 2.8 (baseline), 2.2, 2.5 (sweep) |
+| Evicted | 1.8, 2.2, 2.2, 1.8, 1.8, 1.7, 1.9, 2.0, 1.4, 1.6, 1.5, 1.7, 1.8 |
+
+In the eviction lines `available` equals `system_free` (`system_limited=true`), `gpu_free`
+is 6.1 to 6.2 GiB and `predicted` is 1.8 GiB. GPU memory had room; system memory did not.
+The boundary sits near 2.2 GiB, where one run coexisted and two evicted (the log rounds to
+0.1 GiB). The exact rule is not established: runs were evicted with more free than predicted.
+The log itself is not committed; these values are copied from it.
+
+**What this does not show.**
+
+- The transcript's `available_bytes` (free + inactive + speculative) does not predict the
+  outcome. A run evicted at 7.5 GB and another coexisted at 5.4 GB. It is not the figure
+  Ollama uses, and these snapshots are not taken at the moment of the decision.
+- There is no dose response. Every hog size evicted, and `system_free` was 1.4 to 2.2 GiB
+  across all of them, so more hog did not mean proportionally less. With no hog the machine
+  was already close to the boundary.
+- One host, one pair, one context. It does not explain the 2026-11-15 run, which recorded no
+  memory state.
+
+**Readiness** answered `requires_loading` with coexistence `unverified` in all 18 runs, against
+6.7 to 6.8 GB of headroom, so it gave no warning in the 13 that evicted. Its headroom is close
+to Ollama's `gpu_free`, not `system_free`.
+
+**Smaller things.** The first baseline run's prediction used a 4.5 GB footprint for
+`qwen2.5:1.5b` and later runs 2.0 GB. The private Ollama (not the agent) held an outbound
+HTTPS connection at startup; its purpose was not checked.
+
+No threshold, readiness behaviour or agent code changed.
+
+Transcripts: [`bench-memsweep-baseline-m4-1b-2026-12-24.json`](bench-memsweep-baseline-m4-1b-2026-12-24.json),
+[`bench-memsweep-m4-1b-2026-12-25.json`](bench-memsweep-m4-1b-2026-12-25.json),
+[`mem-state-m4-2026-12-24.txt`](mem-state-m4-2026-12-24.txt).

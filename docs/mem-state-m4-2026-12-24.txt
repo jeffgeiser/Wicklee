@@ -1,0 +1,94 @@
+E0 Part A: macOS memory readers on real output, M4 Mac mini, 2026-12-24 09:07:47 EST
+
+== raw output
+$ vm_stat
+Mach Virtual Memory Statistics: (page size of 16384 bytes)
+Pages free:                                    12834.
+Pages active:                                 340972.
+Pages inactive:                               335319.
+Pages speculative:                              6748.
+Pages throttled:                                   0.
+Pages wired down:                             203379.
+Pages purgeable:                                8222.
+"Translation faults":                      502596999.
+Pages copy-on-write:                        39956180.
+Pages zero filled:                         228056505.
+Pages reactivated:                           1929821.
+Pages purged:                                1167775.
+File-backed pages:                            297249.
+Anonymous pages:                              385790.
+Pages stored in compressor:                   283148.
+Pages occupied by compressor:                 114788.
+Decompressions:                               793620.
+Compressions:                                1404364.
+Pageins:                                    11810176.
+Pageouts:                                      25880.
+Swapins:                                           0.
+Swapouts:                                          0.
+
+$ sysctl -n hw.memsize
+17179869184
+
+$ sysctl vm.swapusage
+vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+
+$ memory_pressure
+The system has 17179869184 (1048576 pages with a page size of 16384).
+
+Stats: 
+Pages free: 12809 
+Pages purgeable: 8222 
+Pages purged: 1167775 
+
+Swap I/O:
+Swapins: 0 
+Swapouts: 0 
+
+Page Q counts:
+Pages active: 340971 
+Pages inactive: 335320 
+Pages speculative: 6748 
+Pages throttled: 0 
+Pages wired down: 203379 
+
+Compressor Stats:
+Pages used by compressor: 114788 
+Pages decompressed: 793620 
+Pages compressed: 1404364 
+
+File I/O:
+Pageins: 11810179 
+Pageouts: 25880 
+
+System-wide memory free percentage: 68%
+
+== captureMemState JSON (separate sample, taken immediately after)
+{
+ "captured_at": "2026-12-24T14:07:29.113Z",
+ "label": "mini",
+ "platform": "darwin",
+ "memory": {
+  "total_bytes": 17179869184,
+  "page_size": 16384,
+  "free_pages": 11653,
+  "inactive_pages": 335320,
+  "speculative_pages": 6751,
+  "active_pages": 341850,
+  "wired_pages": 203464,
+  "purgeable_pages": 8222,
+  "compressor_pages": 114787,
+  "free_bytes": 190922752,
+  "available_bytes": 5795414016
+ },
+ "swap": {
+  "total_bytes": 0,
+  "used_bytes": 0,
+  "free_bytes": 0
+ },
+ "pressure": {
+  "free_percent": 68
+ },
+ "gpus": null,
+ "errors": []
+}
+free 0.2 GB, available 5.4 GB, swap 0.0/0.0 GB, mem free 68%

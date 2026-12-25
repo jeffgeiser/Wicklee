@@ -1,0 +1,2093 @@
+{
+  "started_at": "2026-12-25T18:12:37.716Z",
+  "host": {
+    "label": "M4 Mac mini, 16 GB unified, 1b-class models",
+    "platform": "darwin",
+    "accelerator_budget_gb": 12.9,
+    "notes": "Budget is what the agent reports: headroom.free_bytes 12884901888 (apple_wired_limit; iogpu.wired_limit_mb reads 0, so 75% of 16 GiB). scenarios.m4.json and the runbook say 11.6; the agent says 12.9. eviction_context measured for llama3.2:1b + qwen2.5:1.5b loaded together, both orders: both resident at 65536 (reproduced twice each order), evicted at 69632, 73728, 81920, 98304 and 131072. Combined footprint at the boundary does not bracket cleanly: 6.12 GB coexisted at 65536 while 5.95 GB evicted at 69632. qwen2.5:1.5b and gemma3:1b cap at 32768: the runtime clamps any larger num_ctx to 32768 (gemma3:1b 1.01 GB, qwen2.5:1.5b 2.12 GB there). So too_large_for_accelerator does NOT exceed the budget for gemma3:1b: 131072 is clamped to 32768 at 1.01 GB. No context makes the small model exceed the budget on this host; cpu_split is not inducible here on that ground as well as unified memory. Conditions during the run: the default Ollama app (:11434, not touched) had a llama3.1:8b llama-server runner alive (-c 4096, RSS 9 MB), swap 7.49 GB used of 8 GB at the start. The private agent was started with WICKLEE_LLAMACPP_PORT=11998 (nothing listening) because its llama.cpp process discovery otherwise attaches to Ollama's own llama-server runners, including the default runtime's."
+  },
+  "pair": [
+    "llama3.2:1b",
+    "qwen2.5:1.5b"
+  ],
+  "context": 131072,
+  "hog_gb": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "repeats": 3,
+  "seed": 20261224,
+  "caps": {
+    "max_hog_gb": 6,
+    "minFreePercent": 15,
+    "minAvailableGb": 1.5
+  },
+  "env": {
+    "memory_start": {
+      "captured_at": "2026-12-25T18:12:37.706Z",
+      "label": "plan",
+      "platform": "darwin",
+      "memory": {
+        "total_bytes": 17179869184,
+        "page_size": 16384,
+        "free_pages": 4100,
+        "inactive_pages": 316911,
+        "speculative_pages": 286,
+        "active_pages": 318284,
+        "wired_pages": 228331,
+        "purgeable_pages": 2468,
+        "compressor_pages": 145685,
+        "free_bytes": 67174400,
+        "available_bytes": 5264130048
+      },
+      "swap": {
+        "total_bytes": 1073741824,
+        "used_bytes": 310703555,
+        "free_bytes": 763038269
+      },
+      "pressure": {
+        "free_percent": 62
+      },
+      "gpus": null,
+      "errors": []
+    },
+    "agent_version": "0.16.1",
+    "ollama_version": "0.40.21",
+    "memory_end": {
+      "captured_at": "2026-12-25T18:17:41.661Z",
+      "label": "run_end",
+      "platform": "darwin",
+      "memory": {
+        "total_bytes": 17179869184,
+        "page_size": 16384,
+        "free_pages": 359455,
+        "inactive_pages": 82755,
+        "speculative_pages": 5460,
+        "active_pages": 87389,
+        "wired_pages": 285842,
+        "purgeable_pages": 275,
+        "compressor_pages": 193099,
+        "free_bytes": 5889310720,
+        "available_bytes": 7334625280
+      },
+      "swap": {
+        "total_bytes": 1073741824,
+        "used_bytes": 462747075,
+        "free_bytes": 610994749
+      },
+      "pressure": {
+        "free_percent": 52
+      },
+      "gpus": null,
+      "errors": []
+    }
+  },
+  "points": [
+    {
+      "hog_gb": 2,
+      "repeat": 3,
+      "both_resident": false,
+      "resident_after": [
+        "qwen2.5:1.5b"
+      ],
+      "predicted": {
+        "readiness": "requires_loading",
+        "coexistence": "unverified",
+        "footprint_bytes": 2020815666,
+        "headroom_bytes": 6843153777,
+        "headroom_source": "apple_wired_limit"
+      },
+      "memory": {
+        "before_hog": {
+          "captured_at": "2026-12-25T18:12:39.240Z",
+          "label": "before_hog",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 3999,
+            "inactive_pages": 316705,
+            "speculative_pages": 498,
+            "active_pages": 318287,
+            "wired_pages": 228367,
+            "purgeable_pages": 2468,
+            "compressor_pages": 145648,
+            "free_bytes": 65519616,
+            "available_bytes": 5262573568
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 310703555,
+            "free_bytes": 763038269
+          },
+          "pressure": {
+            "free_percent": 62
+          },
+          "gpus": null,
+          "errors": []
+        },
+        "after_hog": {
+          "captured_at": "2026-12-25T18:12:42.429Z",
+          "label": "after_hog",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 3731,
+            "inactive_pages": 317417,
+            "speculative_pages": 780,
+            "active_pages": 318963,
+            "wired_pages": 227285,
+            "purgeable_pages": 4512,
+            "compressor_pages": 145638,
+            "free_bytes": 61128704,
+            "available_bytes": 5274468352
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 310703555,
+            "free_bytes": 763038269
+          },
+          "pressure": {
+            "free_percent": 63
+          },
+          "gpus": null,
+          "errors": []
+        },
+        "after_first": {
+          "captured_at": "2026-12-25T18:12:54.366Z",
+          "label": "after_first",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 3624,
+            "inactive_pages": 103195,
+            "speculative_pages": 2975,
+            "active_pages": 107304,
+            "wired_pages": 593523,
+            "purgeable_pages": 2,
+            "compressor_pages": 202947,
+            "free_bytes": 59375616,
+            "available_bytes": 1798864896
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 310703555,
+            "free_bytes": 763038269
+          },
+          "pressure": {
+            "free_percent": 21
+          },
+          "gpus": null,
+          "errors": []
+        },
+        "after_second": {
+          "captured_at": "2026-12-25T18:12:56.567Z",
+          "label": "after_second",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 318722,
+            "inactive_pages": 106072,
+            "speculative_pages": 5334,
+            "active_pages": 111950,
+            "wired_pages": 287954,
+            "purgeable_pages": 2082,
+            "compressor_pages": 184315,
+            "free_bytes": 5221941248,
+            "available_bytes": 7047217152
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 310703555,
+            "free_bytes": 763038269
+          },
+          "pressure": {
+            "free_percent": 53
+          },
+          "gpus": null,
+          "errors": []
+        }
+      }
+    },
+    {
+      "hog_gb": 3,
+      "repeat": 2,
+      "both_resident": false,
+      "resident_after": [
+        "qwen2.5:1.5b"
+      ],
+      "predicted": {
+        "readiness": "requires_loading",
+        "coexistence": "unverified",
+        "footprint_bytes": 2020815666,
+        "headroom_bytes": 6843153777,
+        "headroom_source": "apple_wired_limit"
+      },
+      "memory": {
+        "before_hog": {
+          "captured_at": "2026-12-25T18:13:01.096Z",
+          "label": "before_hog",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 386603,
+            "inactive_pages": 103020,
+            "speculative_pages": 6477,
+            "active_pages": 105531,
+            "wired_pages": 228910,
+            "purgeable_pages": 36,
+            "compressor_pages": 183349,
+            "free_bytes": 6334103552,
+            "available_bytes": 8128102400
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 310703555,
+            "free_bytes": 763038269
+          },
+          "pressure": {
+            "free_percent": 59
+          },
+          "gpus": null,
+          "errors": []
+        },
+        "after_hog": {
+          "captured_at": "2026-12-25T18:13:04.281Z",
+          "label": "after_hog",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 185186,
+            "inactive_pages": 189139,
+            "speculative_pages": 6900,
+            "active_pages": 224826,
+            "wired_pages": 224242,
+            "purgeable_pages": 6738,
+            "compressor_pages": 183297,
+            "free_bytes": 3034087424,
+            "available_bytes": 6245990400
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 310703555,
+            "free_bytes": 763038269
+          },
+          "pressure": {
+            "free_percent": 59
+          },
+          "gpus": null,
+          "errors": []
+        },
+        "after_first": {
+          "captured_at": "2026-12-25T18:13:15.708Z",
+          "label": "after_first",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 10116,
+            "inactive_pages": 87409,
+            "speculative_pages": 1901,
+            "active_pages": 89701,
+            "wired_pages": 593703,
+            "purgeable_pages": 4017,
+            "compressor_pages": 231369,
+            "free_bytes": 165740544,
+            "available_bytes": 1628995584
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 310703555,
+            "free_bytes": 763038269
+          },
+          "pressure": {
+            "free_percent": 18
+          },
+          "gpus": null,
+          "errors": []
+        },
+        "after_second": {
+          "captured_at": "2026-12-25T18:13:17.887Z",
+          "label": "after_second",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 326536,
+            "inactive_pages": 91349,
+            "speculative_pages": 2618,
+            "active_pages": 94872,
+            "wired_pages": 288072,
+            "purgeable_pages": 5337,
+            "compressor_pages": 210338,
+            "free_bytes": 5349965824,
+            "available_bytes": 6889521152
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 310703555,
+            "free_bytes": 763038269
+          },
+          "pressure": {
+            "free_percent": 50
+          },
+          "gpus": null,
+          "errors": []
+        }
+      }
+    },
+    {
+      "hog_gb": 0,
+      "repeat": 2,
+      "both_resident": false,
+      "resident_after": [
+        "qwen2.5:1.5b"
+      ],
+      "predicted": {
+        "readiness": "requires_loading",
+        "coexistence": "unverified",
+        "footprint_bytes": 2020815666,
+        "headroom_bytes": 6687754814,
+        "headroom_source": "apple_wired_limit"
+      },
+      "memory": {
+        "before_hog": {
+          "captured_at": "2026-12-25T18:13:22.422Z",
+          "label": "before_hog",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 397708,
+            "inactive_pages": 88032,
+            "speculative_pages": 4477,
+            "active_pages": 92737,
+            "wired_pages": 224103,
+            "purgeable_pages": 1002,
+            "compressor_pages": 207023,
+            "free_bytes": 6516047872,
+            "available_bytes": 8031715328
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 310703555,
+            "free_bytes": 763038269
+          },
+          "pressure": {
+            "free_percent": 57
+          },
+          "gpus": null,
+          "errors": []
+        },
+        "after_hog": {
+          "captured_at": "2026-12-25T18:13:25.435Z",
+          "label": "after_hog",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 395321,
+            "inactive_pages": 87960,
+            "speculative_pages": 5503,
+            "active_pages": 94347,
+            "wired_pages": 224129,
+            "purgeable_pages": 490,
+            "compressor_pages": 206816,
+            "free_bytes": 6476939264,
+            "available_bytes": 8008237056
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 310703555,
+            "free_bytes": 763038269
+          },
+          "pressure": {
+            "free_percent": 57
+          },
+          "gpus": null,
+          "errors": []
+        },
+        "after_first": {
+          "captured_at": "2026-12-25T18:13:36.845Z",
+          "label": "after_first",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 12165,
+            "inactive_pages": 90055,
+            "speculative_pages": 7266,
+            "active_pages": 97907,
+            "wired_pages": 602518,
+            "purgeable_pages": 2355,
+            "compressor_pages": 204081,
+            "free_bytes": 199311360,
+            "available_bytes": 1793818624
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 310703555,
+            "free_bytes": 763038269
+          },
+          "pressure": {
+            "free_percent": 20
+          },
+          "gpus": null,
+          "errors": []
+        },
+        "after_second": {
+          "captured_at": "2026-12-25T18:13:38.992Z",
+          "label": "after_second",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 242593,
+            "inactive_pages": 129657,
+            "speculative_pages": 9728,
+            "active_pages": 140719,
+            "wired_pages": 287407,
+            "purgeable_pages": 3140,
+            "compressor_pages": 203616,
+            "free_bytes": 3974643712,
+            "available_bytes": 6258327552
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 310703555,
+            "free_bytes": 763038269
+          },
+          "pressure": {
+            "free_percent": 51
+          },
+          "gpus": null,
+          "errors": []
+        }
+      }
+    },
+    {
+      "hog_gb": 1,
+      "repeat": 3,
+      "both_resident": false,
+      "resident_after": [
+        "qwen2.5:1.5b"
+      ],
+      "predicted": {
+        "readiness": "requires_loading",
+        "coexistence": "unverified",
+        "footprint_bytes": 2020815666,
+        "headroom_bytes": 6843153777,
+        "headroom_source": "apple_wired_limit"
+      },
+      "memory": {
+        "before_hog": {
+          "captured_at": "2026-12-25T18:13:43.524Z",
+          "label": "before_hog",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 303544,
+            "inactive_pages": 125698,
+            "speculative_pages": 17116,
+            "active_pages": 142827,
+            "wired_pages": 223680,
+            "purgeable_pages": 2397,
+            "compressor_pages": 200571,
+            "free_bytes": 4973264896,
+            "available_bytes": 7313129472
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 310703555,
+            "free_bytes": 763038269
+          },
+          "pressure": {
+            "free_percent": 58
+          },
+          "gpus": null,
+          "errors": []
+        },
+        "after_hog": {
+          "captured_at": "2026-12-25T18:13:46.627Z",
+          "label": "after_hog",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 237774,
+            "inactive_pages": 145359,
+            "speculative_pages": 17320,
+            "active_pages": 189203,
+            "wired_pages": 223819,
+            "purgeable_pages": 1740,
+            "compressor_pages": 200475,
+            "free_bytes": 3895689216,
+            "available_bytes": 6561021952
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 310703555,
+            "free_bytes": 763038269
+          },
+          "pressure": {
+            "free_percent": 57
+          },
+          "gpus": null,
+          "errors": []
+        },
+        "after_first": {
+          "captured_at": "2026-12-25T18:13:56.520Z",
+          "label": "after_first",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 4124,
+            "inactive_pages": 105038,
+            "speculative_pages": 1858,
+            "active_pages": 108152,
+            "wired_pages": 592919,
+            "purgeable_pages": 2,
+            "compressor_pages": 201867,
+            "free_bytes": 67567616,
+            "available_bytes": 1818951680
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 310703555,
+            "free_bytes": 763038269
+          },
+          "pressure": {
+            "free_percent": 21
+          },
+          "gpus": null,
+          "errors": []
+        },
+        "after_second": {
+          "captured_at": "2026-12-25T18:13:58.688Z",
+          "label": "after_second",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 225896,
+            "inactive_pages": 139735,
+            "speculative_pages": 10332,
+            "active_pages": 151049,
+            "wired_pages": 287275,
+            "purgeable_pages": 2092,
+            "compressor_pages": 199506,
+            "free_bytes": 3701080064,
+            "available_bytes": 6159777792
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 310703555,
+            "free_bytes": 763038269
+          },
+          "pressure": {
+            "free_percent": 51
+          },
+          "gpus": null,
+          "errors": []
+        }
+      }
+    },
+    {
+      "hog_gb": 1,
+      "repeat": 2,
+      "both_resident": false,
+      "resident_after": [
+        "qwen2.5:1.5b"
+      ],
+      "predicted": {
+        "readiness": "requires_loading",
+        "coexistence": "unverified",
+        "footprint_bytes": 2020815666,
+        "headroom_bytes": 6843153777,
+        "headroom_source": "apple_wired_limit"
+      },
+      "memory": {
+        "before_hog": {
+          "captured_at": "2026-12-25T18:14:03.226Z",
+          "label": "before_hog",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 326413,
+            "inactive_pages": 98798,
+            "speculative_pages": 31568,
+            "active_pages": 130929,
+            "wired_pages": 227735,
+            "purgeable_pages": 4135,
+            "compressor_pages": 198507,
+            "free_bytes": 5347950592,
+            "available_bytes": 7483867136
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 310703555,
+            "free_bytes": 763038269
+          },
+          "pressure": {
+            "free_percent": 57
+          },
+          "gpus": null,
+          "errors": []
+        },
+        "after_hog": {
+          "captured_at": "2026-12-25T18:14:06.328Z",
+          "label": "after_hog",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 262664,
+            "inactive_pages": 132524,
+            "speculative_pages": 31850,
+            "active_pages": 165171,
+            "wired_pages": 223532,
+            "purgeable_pages": 4497,
+            "compressor_pages": 198373,
+            "free_bytes": 4303486976,
+            "available_bytes": 6996590592
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 310703555,
+            "free_bytes": 763038269
+          },
+          "pressure": {
+            "free_percent": 58
+          },
+          "gpus": null,
+          "errors": []
+        },
+        "after_first": {
+          "captured_at": "2026-12-25T18:14:16.213Z",
+          "label": "after_first",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 5988,
+            "inactive_pages": 100149,
+            "speculative_pages": 5921,
+            "active_pages": 106202,
+            "wired_pages": 592803,
+            "purgeable_pages": 2328,
+            "compressor_pages": 202687,
+            "free_bytes": 98107392,
+            "available_bytes": 1835958272
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 310703555,
+            "free_bytes": 763038269
+          },
+          "pressure": {
+            "free_percent": 21
+          },
+          "gpus": null,
+          "errors": []
+        },
+        "after_second": {
+          "captured_at": "2026-12-25T18:14:18.370Z",
+          "label": "after_second",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 230214,
+            "inactive_pages": 134278,
+            "speculative_pages": 12350,
+            "active_pages": 147447,
+            "wired_pages": 287217,
+            "purgeable_pages": 3729,
+            "compressor_pages": 202630,
+            "free_bytes": 3771826176,
+            "available_bytes": 6174179328
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 310703555,
+            "free_bytes": 763038269
+          },
+          "pressure": {
+            "free_percent": 51
+          },
+          "gpus": null,
+          "errors": []
+        }
+      }
+    },
+    {
+      "hog_gb": 2,
+      "repeat": 1,
+      "both_resident": false,
+      "resident_after": [
+        "qwen2.5:1.5b"
+      ],
+      "predicted": {
+        "readiness": "requires_loading",
+        "coexistence": "unverified",
+        "footprint_bytes": 2020815666,
+        "headroom_bytes": 6843153777,
+        "headroom_source": "apple_wired_limit"
+      },
+      "memory": {
+        "before_hog": {
+          "captured_at": "2026-12-25T18:14:22.887Z",
+          "label": "before_hog",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 344739,
+            "inactive_pages": 88855,
+            "speculative_pages": 32484,
+            "active_pages": 121642,
+            "wired_pages": 223306,
+            "purgeable_pages": 432,
+            "compressor_pages": 202462,
+            "free_bytes": 5648203776,
+            "available_bytes": 7636221952
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 310703555,
+            "free_bytes": 763038269
+          },
+          "pressure": {
+            "free_percent": 57
+          },
+          "gpus": null,
+          "errors": []
+        },
+        "after_hog": {
+          "captured_at": "2026-12-25T18:14:26.035Z",
+          "label": "after_hog",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 212832,
+            "inactive_pages": 125136,
+            "speculative_pages": 32626,
+            "active_pages": 217518,
+            "wired_pages": 223450,
+            "purgeable_pages": 432,
+            "compressor_pages": 202431,
+            "free_bytes": 3487039488,
+            "available_bytes": 6071812096
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 310703555,
+            "free_bytes": 763038269
+          },
+          "pressure": {
+            "free_percent": 57
+          },
+          "gpus": null,
+          "errors": []
+        },
+        "after_first": {
+          "captured_at": "2026-12-25T18:14:35.925Z",
+          "label": "after_first",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 4804,
+            "inactive_pages": 94891,
+            "speculative_pages": 10326,
+            "active_pages": 106185,
+            "wired_pages": 592818,
+            "purgeable_pages": 657,
+            "compressor_pages": 204811,
+            "free_bytes": 78708736,
+            "available_bytes": 1802584064
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 310703555,
+            "free_bytes": 763038269
+          },
+          "pressure": {
+            "free_percent": 21
+          },
+          "gpus": null,
+          "errors": []
+        },
+        "after_second": {
+          "captured_at": "2026-12-25T18:14:38.077Z",
+          "label": "after_second",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 156342,
+            "inactive_pages": 139563,
+            "speculative_pages": 13352,
+            "active_pages": 154538,
+            "wired_pages": 347082,
+            "purgeable_pages": 2594,
+            "compressor_pages": 203219,
+            "free_bytes": 2561507328,
+            "available_bytes": 5066866688
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 310703555,
+            "free_bytes": 763038269
+          },
+          "pressure": {
+            "free_percent": 45
+          },
+          "gpus": null,
+          "errors": []
+        }
+      }
+    },
+    {
+      "hog_gb": 0,
+      "repeat": 3,
+      "both_resident": true,
+      "resident_after": [
+        "qwen2.5:1.5b",
+        "llama3.2:1b"
+      ],
+      "predicted": {
+        "readiness": "requires_loading",
+        "coexistence": "unverified",
+        "footprint_bytes": 2020815666,
+        "headroom_bytes": 6687754814,
+        "headroom_source": "apple_wired_limit"
+      },
+      "memory": {
+        "before_hog": {
+          "captured_at": "2026-12-25T18:14:42.610Z",
+          "label": "before_hog",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 348535,
+            "inactive_pages": 79934,
+            "speculative_pages": 38199,
+            "active_pages": 118430,
+            "wired_pages": 226436,
+            "purgeable_pages": 36,
+            "compressor_pages": 202488,
+            "free_bytes": 5710397440,
+            "available_bytes": 7645888512
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 310703555,
+            "free_bytes": 763038269
+          },
+          "pressure": {
+            "free_percent": 57
+          },
+          "gpus": null,
+          "errors": []
+        },
+        "after_hog": {
+          "captured_at": "2026-12-25T18:14:45.633Z",
+          "label": "after_hog",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 349021,
+            "inactive_pages": 79994,
+            "speculative_pages": 39441,
+            "active_pages": 119753,
+            "wired_pages": 223340,
+            "purgeable_pages": 1683,
+            "compressor_pages": 202091,
+            "free_bytes": 5718360064,
+            "available_bytes": 7675183104
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 310703555,
+            "free_bytes": 763038269
+          },
+          "pressure": {
+            "free_percent": 57
+          },
+          "gpus": null,
+          "errors": []
+        },
+        "after_first": {
+          "captured_at": "2026-12-25T18:14:55.528Z",
+          "label": "after_first",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 38569,
+            "inactive_pages": 70120,
+            "speculative_pages": 15932,
+            "active_pages": 85555,
+            "wired_pages": 602224,
+            "purgeable_pages": 990,
+            "compressor_pages": 201565,
+            "free_bytes": 631914496,
+            "available_bytes": 2041790464
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 310703555,
+            "free_bytes": 763038269
+          },
+          "pressure": {
+            "free_percent": 20
+          },
+          "gpus": null,
+          "errors": []
+        },
+        "after_second": {
+          "captured_at": "2026-12-25T18:14:57.654Z",
+          "label": "after_second",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 6745,
+            "inactive_pages": 63786,
+            "speculative_pages": 3693,
+            "active_pages": 68307,
+            "wired_pages": 665933,
+            "purgeable_pages": 2058,
+            "compressor_pages": 205678,
+            "free_bytes": 110510080,
+            "available_bytes": 1216086016
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 455281213,
+            "free_bytes": 618460611
+          },
+          "pressure": {
+            "free_percent": 13
+          },
+          "gpus": null,
+          "errors": []
+        }
+      }
+    },
+    {
+      "hog_gb": 4,
+      "repeat": 1,
+      "both_resident": false,
+      "resident_after": [
+        "qwen2.5:1.5b"
+      ],
+      "predicted": {
+        "readiness": "requires_loading",
+        "coexistence": "unverified",
+        "footprint_bytes": 2020815666,
+        "headroom_bytes": 6843153777,
+        "headroom_source": "apple_wired_limit"
+      },
+      "memory": {
+        "before_hog": {
+          "captured_at": "2026-12-25T18:15:02.222Z",
+          "label": "before_hog",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 375814,
+            "inactive_pages": 115574,
+            "speculative_pages": 3171,
+            "active_pages": 92685,
+            "wired_pages": 227371,
+            "purgeable_pages": 633,
+            "compressor_pages": 199032,
+            "free_bytes": 6157336576,
+            "available_bytes": 8102854656
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 462747075,
+            "free_bytes": 610994749
+          },
+          "pressure": {
+            "free_percent": 57
+          },
+          "gpus": null,
+          "errors": []
+        },
+        "after_hog": {
+          "captured_at": "2026-12-25T18:15:05.423Z",
+          "label": "after_hog",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 107151,
+            "inactive_pages": 229626,
+            "speculative_pages": 3664,
+            "active_pages": 253168,
+            "wired_pages": 223263,
+            "purgeable_pages": 5218,
+            "compressor_pages": 197282,
+            "free_bytes": 1755561984,
+            "available_bytes": 5577785344
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 462747075,
+            "free_bytes": 610994749
+          },
+          "pressure": {
+            "free_percent": 58
+          },
+          "gpus": null,
+          "errors": []
+        },
+        "after_first": {
+          "captured_at": "2026-12-25T18:15:15.826Z",
+          "label": "after_first",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 4576,
+            "inactive_pages": 96994,
+            "speculative_pages": 1672,
+            "active_pages": 99027,
+            "wired_pages": 592552,
+            "purgeable_pages": 1659,
+            "compressor_pages": 219146,
+            "free_bytes": 74973184,
+            "available_bytes": 1691516928
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 462747075,
+            "free_bytes": 610994749
+          },
+          "pressure": {
+            "free_percent": 19
+          },
+          "gpus": null,
+          "errors": []
+        },
+        "after_second": {
+          "captured_at": "2026-12-25T18:15:17.999Z",
+          "label": "after_second",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 321149,
+            "inactive_pages": 99987,
+            "speculative_pages": 2347,
+            "active_pages": 103621,
+            "wired_pages": 286987,
+            "purgeable_pages": 3243,
+            "compressor_pages": 199848,
+            "free_bytes": 5261705216,
+            "available_bytes": 6938345472
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 462747075,
+            "free_bytes": 610994749
+          },
+          "pressure": {
+            "free_percent": 51
+          },
+          "gpus": null,
+          "errors": []
+        }
+      }
+    },
+    {
+      "hog_gb": 4,
+      "repeat": 2,
+      "both_resident": false,
+      "resident_after": [
+        "qwen2.5:1.5b"
+      ],
+      "predicted": {
+        "readiness": "requires_loading",
+        "coexistence": "unverified",
+        "footprint_bytes": 2020815666,
+        "headroom_bytes": 6843153777,
+        "headroom_source": "apple_wired_limit"
+      },
+      "memory": {
+        "before_hog": {
+          "captured_at": "2026-12-25T18:15:22.530Z",
+          "label": "before_hog",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 418102,
+            "inactive_pages": 81336,
+            "speculative_pages": 6826,
+            "active_pages": 88661,
+            "wired_pages": 223006,
+            "purgeable_pages": 739,
+            "compressor_pages": 196079,
+            "free_bytes": 6850183168,
+            "available_bytes": 8294629376
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 462747075,
+            "free_bytes": 610994749
+          },
+          "pressure": {
+            "free_percent": 58
+          },
+          "gpus": null,
+          "errors": []
+        },
+        "after_hog": {
+          "captured_at": "2026-12-25T18:15:25.772Z",
+          "label": "after_hog",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 153262,
+            "inactive_pages": 161190,
+            "speculative_pages": 6965,
+            "active_pages": 272857,
+            "wired_pages": 223255,
+            "purgeable_pages": 355,
+            "compressor_pages": 196031,
+            "free_bytes": 2511044608,
+            "available_bytes": 5266096128
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 462747075,
+            "free_bytes": 610994749
+          },
+          "pressure": {
+            "free_percent": 58
+          },
+          "gpus": null,
+          "errors": []
+        },
+        "after_first": {
+          "captured_at": "2026-12-25T18:15:36.672Z",
+          "label": "after_first",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 3888,
+            "inactive_pages": 87057,
+            "speculative_pages": 9608,
+            "active_pages": 96582,
+            "wired_pages": 592496,
+            "purgeable_pages": 401,
+            "compressor_pages": 223844,
+            "free_bytes": 63700992,
+            "available_bytes": 1647460352
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 462747075,
+            "free_bytes": 610994749
+          },
+          "pressure": {
+            "free_percent": 19
+          },
+          "gpus": null,
+          "errors": []
+        },
+        "after_second": {
+          "captured_at": "2026-12-25T18:15:38.840Z",
+          "label": "after_second",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 322662,
+            "inactive_pages": 89277,
+            "speculative_pages": 10245,
+            "active_pages": 100451,
+            "wired_pages": 286926,
+            "purgeable_pages": 2241,
+            "compressor_pages": 204178,
+            "free_bytes": 5286494208,
+            "available_bytes": 6917062656
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 462747075,
+            "free_bytes": 610994749
+          },
+          "pressure": {
+            "free_percent": 51
+          },
+          "gpus": null,
+          "errors": []
+        }
+      }
+    },
+    {
+      "hog_gb": 3,
+      "repeat": 3,
+      "both_resident": false,
+      "resident_after": [
+        "qwen2.5:1.5b"
+      ],
+      "predicted": {
+        "readiness": "requires_loading",
+        "coexistence": "unverified",
+        "footprint_bytes": 2020815666,
+        "headroom_bytes": 6843153777,
+        "headroom_source": "apple_wired_limit"
+      },
+      "memory": {
+        "before_hog": {
+          "captured_at": "2026-12-25T18:15:43.372Z",
+          "label": "before_hog",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 429583,
+            "inactive_pages": 68750,
+            "speculative_pages": 10265,
+            "active_pages": 79589,
+            "wired_pages": 222945,
+            "purgeable_pages": 2755,
+            "compressor_pages": 202748,
+            "free_bytes": 7038287872,
+            "available_bytes": 8332869632
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 462747075,
+            "free_bytes": 610994749
+          },
+          "pressure": {
+            "free_percent": 57
+          },
+          "gpus": null,
+          "errors": []
+        },
+        "after_hog": {
+          "captured_at": "2026-12-25T18:15:46.543Z",
+          "label": "after_hog",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 232607,
+            "inactive_pages": 123109,
+            "speculative_pages": 10574,
+            "active_pages": 221765,
+            "wired_pages": 223120,
+            "purgeable_pages": 1842,
+            "compressor_pages": 202715,
+            "free_bytes": 3811033088,
+            "available_bytes": 6001295360
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 462747075,
+            "free_bytes": 610994749
+          },
+          "pressure": {
+            "free_percent": 57
+          },
+          "gpus": null,
+          "errors": []
+        },
+        "after_first": {
+          "captured_at": "2026-12-25T18:15:57.448Z",
+          "label": "after_first",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 4947,
+            "inactive_pages": 102899,
+            "speculative_pages": 1164,
+            "active_pages": 105001,
+            "wired_pages": 591997,
+            "purgeable_pages": 659,
+            "compressor_pages": 207657,
+            "free_bytes": 81051648,
+            "available_bytes": 1786019840
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 462747075,
+            "free_bytes": 610994749
+          },
+          "pressure": {
+            "free_percent": 20
+          },
+          "gpus": null,
+          "errors": []
+        },
+        "after_second": {
+          "captured_at": "2026-12-25T18:15:59.606Z",
+          "label": "after_second",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 156377,
+            "inactive_pages": 147565,
+            "speculative_pages": 5093,
+            "active_pages": 153560,
+            "wired_pages": 346259,
+            "purgeable_pages": 2596,
+            "compressor_pages": 205473,
+            "free_bytes": 2562080768,
+            "available_bytes": 5063229440
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 462747075,
+            "free_bytes": 610994749
+          },
+          "pressure": {
+            "free_percent": 45
+          },
+          "gpus": null,
+          "errors": []
+        }
+      }
+    },
+    {
+      "hog_gb": 1,
+      "repeat": 1,
+      "both_resident": false,
+      "resident_after": [
+        "qwen2.5:1.5b"
+      ],
+      "predicted": {
+        "readiness": "requires_loading",
+        "coexistence": "unverified",
+        "footprint_bytes": 2020815666,
+        "headroom_bytes": 6687754814,
+        "headroom_source": "apple_wired_limit"
+      },
+      "memory": {
+        "before_hog": {
+          "captured_at": "2026-12-25T18:16:04.128Z",
+          "label": "before_hog",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 389152,
+            "inactive_pages": 55067,
+            "speculative_pages": 44484,
+            "active_pages": 98981,
+            "wired_pages": 222500,
+            "purgeable_pages": 6226,
+            "compressor_pages": 203463,
+            "free_bytes": 6375866368,
+            "available_bytes": 8006909952
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 462747075,
+            "free_bytes": 610994749
+          },
+          "pressure": {
+            "free_percent": 57
+          },
+          "gpus": null,
+          "errors": []
+        },
+        "after_hog": {
+          "captured_at": "2026-12-25T18:16:07.234Z",
+          "label": "after_hog",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 322704,
+            "inactive_pages": 87297,
+            "speculative_pages": 45277,
+            "active_pages": 132956,
+            "wired_pages": 222603,
+            "purgeable_pages": 3682,
+            "compressor_pages": 203134,
+            "free_bytes": 5287182336,
+            "available_bytes": 7459274752
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 462747075,
+            "free_bytes": 610994749
+          },
+          "pressure": {
+            "free_percent": 57
+          },
+          "gpus": null,
+          "errors": []
+        },
+        "after_first": {
+          "captured_at": "2026-12-25T18:16:17.136Z",
+          "label": "after_first",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 11322,
+            "inactive_pages": 94463,
+            "speculative_pages": 4430,
+            "active_pages": 99524,
+            "wired_pages": 601523,
+            "purgeable_pages": 2998,
+            "compressor_pages": 202755,
+            "free_bytes": 185499648,
+            "available_bytes": 1805762560
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 462747075,
+            "free_bytes": 610994749
+          },
+          "pressure": {
+            "free_percent": 20
+          },
+          "gpus": null,
+          "errors": []
+        },
+        "after_second": {
+          "captured_at": "2026-12-25T18:16:19.271Z",
+          "label": "after_second",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 172319,
+            "inactive_pages": 140867,
+            "speculative_pages": 4638,
+            "active_pages": 146963,
+            "wired_pages": 346270,
+            "purgeable_pages": 4559,
+            "compressor_pages": 202586,
+            "free_bytes": 2823274496,
+            "available_bytes": 5207228416
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 462747075,
+            "free_bytes": 610994749
+          },
+          "pressure": {
+            "free_percent": 45
+          },
+          "gpus": null,
+          "errors": []
+        }
+      }
+    },
+    {
+      "hog_gb": 0,
+      "repeat": 1,
+      "both_resident": true,
+      "resident_after": [
+        "qwen2.5:1.5b",
+        "llama3.2:1b"
+      ],
+      "predicted": {
+        "readiness": "requires_loading",
+        "coexistence": "unverified",
+        "footprint_bytes": 2020815666,
+        "headroom_bytes": 6687754814,
+        "headroom_source": "apple_wired_limit"
+      },
+      "memory": {
+        "before_hog": {
+          "captured_at": "2026-12-25T18:16:23.805Z",
+          "label": "before_hog",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 383915,
+            "inactive_pages": 63510,
+            "speculative_pages": 39262,
+            "active_pages": 103388,
+            "wired_pages": 222553,
+            "purgeable_pages": 1231,
+            "compressor_pages": 201688,
+            "free_bytes": 6290063360,
+            "available_bytes": 7973879808
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 462747075,
+            "free_bytes": 610994749
+          },
+          "pressure": {
+            "free_percent": 58
+          },
+          "gpus": null,
+          "errors": []
+        },
+        "after_hog": {
+          "captured_at": "2026-12-25T18:16:26.823Z",
+          "label": "after_hog",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 383178,
+            "inactive_pages": 63541,
+            "speculative_pages": 39528,
+            "active_pages": 103645,
+            "wired_pages": 222553,
+            "purgeable_pages": 1231,
+            "compressor_pages": 201602,
+            "free_bytes": 6277988352,
+            "available_bytes": 7966670848
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 462747075,
+            "free_bytes": 610994749
+          },
+          "pressure": {
+            "free_percent": 58
+          },
+          "gpus": null,
+          "errors": []
+        },
+        "after_first": {
+          "captured_at": "2026-12-25T18:16:36.723Z",
+          "label": "after_first",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 75184,
+            "inactive_pages": 62580,
+            "speculative_pages": 5304,
+            "active_pages": 68186,
+            "wired_pages": 601402,
+            "purgeable_pages": 1902,
+            "compressor_pages": 201377,
+            "free_bytes": 1231814656,
+            "available_bytes": 2344026112
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 462747075,
+            "free_bytes": 610994749
+          },
+          "pressure": {
+            "free_percent": 20
+          },
+          "gpus": null,
+          "errors": []
+        },
+        "after_second": {
+          "captured_at": "2026-12-25T18:16:38.855Z",
+          "label": "after_second",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 5158,
+            "inactive_pages": 67774,
+            "speculative_pages": 3568,
+            "active_pages": 71841,
+            "wired_pages": 665084,
+            "purgeable_pages": 2050,
+            "compressor_pages": 200821,
+            "free_bytes": 84508672,
+            "available_bytes": 1253376000
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 462747075,
+            "free_bytes": 610994749
+          },
+          "pressure": {
+            "free_percent": 14
+          },
+          "gpus": null,
+          "errors": []
+        }
+      }
+    },
+    {
+      "hog_gb": 2,
+      "repeat": 2,
+      "both_resident": false,
+      "resident_after": [
+        "qwen2.5:1.5b"
+      ],
+      "predicted": {
+        "readiness": "requires_loading",
+        "coexistence": "unverified",
+        "footprint_bytes": 2020815666,
+        "headroom_bytes": 6843153777,
+        "headroom_source": "apple_wired_limit"
+      },
+      "memory": {
+        "before_hog": {
+          "captured_at": "2026-12-25T18:16:43.418Z",
+          "label": "before_hog",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 380566,
+            "inactive_pages": 108690,
+            "speculative_pages": 3531,
+            "active_pages": 98188,
+            "wired_pages": 222424,
+            "purgeable_pages": 2564,
+            "compressor_pages": 200693,
+            "free_bytes": 6235193344,
+            "available_bytes": 8073822208
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 462747075,
+            "free_bytes": 610994749
+          },
+          "pressure": {
+            "free_percent": 58
+          },
+          "gpus": null,
+          "errors": []
+        },
+        "after_hog": {
+          "captured_at": "2026-12-25T18:16:46.550Z",
+          "label": "after_hog",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 249702,
+            "inactive_pages": 153213,
+            "speculative_pages": 3646,
+            "active_pages": 184475,
+            "wired_pages": 222567,
+            "purgeable_pages": 1683,
+            "compressor_pages": 200662,
+            "free_bytes": 4091117568,
+            "available_bytes": 6661095424
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 462747075,
+            "free_bytes": 610994749
+          },
+          "pressure": {
+            "free_percent": 58
+          },
+          "gpus": null,
+          "errors": []
+        },
+        "after_first": {
+          "captured_at": "2026-12-25T18:16:56.442Z",
+          "label": "after_first",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 6681,
+            "inactive_pages": 105221,
+            "speculative_pages": 1396,
+            "active_pages": 106972,
+            "wired_pages": 591676,
+            "purgeable_pages": 664,
+            "compressor_pages": 202071,
+            "free_bytes": 109461504,
+            "available_bytes": 1856274432
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 462747075,
+            "free_bytes": 610994749
+          },
+          "pressure": {
+            "free_percent": 21
+          },
+          "gpus": null,
+          "errors": []
+        },
+        "after_second": {
+          "captured_at": "2026-12-25T18:16:58.581Z",
+          "label": "after_second",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 157070,
+            "inactive_pages": 147990,
+            "speculative_pages": 6337,
+            "active_pages": 155399,
+            "wired_pages": 345926,
+            "purgeable_pages": 2758,
+            "compressor_pages": 201103,
+            "free_bytes": 2573434880,
+            "available_bytes": 5101928448
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 462747075,
+            "free_bytes": 610994749
+          },
+          "pressure": {
+            "free_percent": 45
+          },
+          "gpus": null,
+          "errors": []
+        }
+      }
+    },
+    {
+      "hog_gb": 3,
+      "repeat": 1,
+      "both_resident": false,
+      "resident_after": [
+        "qwen2.5:1.5b"
+      ],
+      "predicted": {
+        "readiness": "requires_loading",
+        "coexistence": "unverified",
+        "footprint_bytes": 2020815666,
+        "headroom_bytes": 6843153777,
+        "headroom_source": "apple_wired_limit"
+      },
+      "memory": {
+        "before_hog": {
+          "captured_at": "2026-12-25T18:17:03.112Z",
+          "label": "before_hog",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 379031,
+            "inactive_pages": 72586,
+            "speculative_pages": 30943,
+            "active_pages": 104117,
+            "wired_pages": 226558,
+            "purgeable_pages": 4271,
+            "compressor_pages": 200685,
+            "free_bytes": 6210043904,
+            "available_bytes": 7906263040
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 462747075,
+            "free_bytes": 610994749
+          },
+          "pressure": {
+            "free_percent": 57
+          },
+          "gpus": null,
+          "errors": []
+        },
+        "after_hog": {
+          "captured_at": "2026-12-25T18:17:06.273Z",
+          "label": "after_hog",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 184494,
+            "inactive_pages": 156847,
+            "speculative_pages": 31049,
+            "active_pages": 218447,
+            "wired_pages": 222391,
+            "purgeable_pages": 4577,
+            "compressor_pages": 200666,
+            "free_bytes": 3022749696,
+            "available_bytes": 6101237760
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 462747075,
+            "free_bytes": 610994749
+          },
+          "pressure": {
+            "free_percent": 58
+          },
+          "gpus": null,
+          "errors": []
+        },
+        "after_first": {
+          "captured_at": "2026-12-25T18:17:16.164Z",
+          "label": "after_first",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 7965,
+            "inactive_pages": 99386,
+            "speculative_pages": 6638,
+            "active_pages": 106013,
+            "wired_pages": 591822,
+            "purgeable_pages": 3325,
+            "compressor_pages": 201665,
+            "free_bytes": 130498560,
+            "available_bytes": 1867595776
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 462747075,
+            "free_bytes": 610994749
+          },
+          "pressure": {
+            "free_percent": 21
+          },
+          "gpus": null,
+          "errors": []
+        },
+        "after_second": {
+          "captured_at": "2026-12-25T18:17:18.320Z",
+          "label": "after_second",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 156166,
+            "inactive_pages": 147391,
+            "speculative_pages": 10300,
+            "active_pages": 158788,
+            "wired_pages": 346067,
+            "purgeable_pages": 4149,
+            "compressor_pages": 195370,
+            "free_bytes": 2558623744,
+            "available_bytes": 5142233088
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 462747075,
+            "free_bytes": 610994749
+          },
+          "pressure": {
+            "free_percent": 46
+          },
+          "gpus": null,
+          "errors": []
+        }
+      }
+    },
+    {
+      "hog_gb": 4,
+      "repeat": 3,
+      "both_resident": false,
+      "resident_after": [
+        "qwen2.5:1.5b"
+      ],
+      "predicted": {
+        "readiness": "requires_loading",
+        "coexistence": "unverified",
+        "footprint_bytes": 2020815666,
+        "headroom_bytes": 6843153777,
+        "headroom_source": "apple_wired_limit"
+      },
+      "memory": {
+        "before_hog": {
+          "captured_at": "2026-12-25T18:17:22.844Z",
+          "label": "before_hog",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 367378,
+            "inactive_pages": 74719,
+            "speculative_pages": 39770,
+            "active_pages": 114557,
+            "wired_pages": 222306,
+            "purgeable_pages": 689,
+            "compressor_pages": 194774,
+            "free_bytes": 6019121152,
+            "available_bytes": 7894908928
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 462747075,
+            "free_bytes": 610994749
+          },
+          "pressure": {
+            "free_percent": 58
+          },
+          "gpus": null,
+          "errors": []
+        },
+        "after_hog": {
+          "captured_at": "2026-12-25T18:17:26.060Z",
+          "label": "after_hog",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 104619,
+            "inactive_pages": 148298,
+            "speculative_pages": 39872,
+            "active_pages": 304071,
+            "wired_pages": 222512,
+            "purgeable_pages": 689,
+            "compressor_pages": 194740,
+            "free_bytes": 1714077696,
+            "available_bytes": 4797054976
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 462747075,
+            "free_bytes": 610994749
+          },
+          "pressure": {
+            "free_percent": 58
+          },
+          "gpus": null,
+          "errors": []
+        },
+        "after_first": {
+          "captured_at": "2026-12-25T18:17:36.448Z",
+          "label": "after_first",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 4232,
+            "inactive_pages": 97670,
+            "speculative_pages": 4587,
+            "active_pages": 102755,
+            "wired_pages": 591674,
+            "purgeable_pages": 531,
+            "compressor_pages": 212847,
+            "free_bytes": 69337088,
+            "available_bytes": 1744715776
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 462747075,
+            "free_bytes": 610994749
+          },
+          "pressure": {
+            "free_percent": 20
+          },
+          "gpus": null,
+          "errors": []
+        },
+        "after_second": {
+          "captured_at": "2026-12-25T18:17:38.623Z",
+          "label": "after_second",
+          "platform": "darwin",
+          "memory": {
+            "total_bytes": 17179869184,
+            "page_size": 16384,
+            "free_pages": 323590,
+            "inactive_pages": 99413,
+            "speculative_pages": 5254,
+            "active_pages": 105641,
+            "wired_pages": 286080,
+            "purgeable_pages": 2596,
+            "compressor_pages": 194059,
+            "free_bytes": 5301698560,
+            "available_bytes": 7016562688
+          },
+          "swap": {
+            "total_bytes": 1073741824,
+            "used_bytes": 462747075,
+            "free_bytes": 610994749
+          },
+          "pressure": {
+            "free_percent": 52
+          },
+          "gpus": null,
+          "errors": []
+        }
+      }
+    }
+  ],
+  "summary": {
+    "by_hog_gb": [
+      {
+        "hog_gb": 0,
+        "runs": 3,
+        "both_resident": 2,
+        "evicted": 1,
+        "available_gb": [
+          7.5,
+          7.1,
+          7.4
+        ]
+      },
+      {
+        "hog_gb": 1,
+        "runs": 3,
+        "both_resident": 0,
+        "evicted": 3,
+        "available_gb": [
+          6.1,
+          6.5,
+          6.9
+        ]
+      },
+      {
+        "hog_gb": 2,
+        "runs": 3,
+        "both_resident": 0,
+        "evicted": 3,
+        "available_gb": [
+          4.9,
+          5.7,
+          6.2
+        ]
+      },
+      {
+        "hog_gb": 3,
+        "runs": 3,
+        "both_resident": 0,
+        "evicted": 3,
+        "available_gb": [
+          5.8,
+          5.6,
+          5.7
+        ]
+      },
+      {
+        "hog_gb": 4,
+        "runs": 3,
+        "both_resident": 0,
+        "evicted": 3,
+        "available_gb": [
+          5.2,
+          4.9,
+          4.5
+        ]
+      }
+    ],
+    "baseline_outcome": "both_resident",
+    "first_hog_gb_where_outcome_differs": 1,
+    "hog_sizes_with_mixed_outcomes": [
+      0
+    ],
+    "skipped": []
+  },
+  "finished_at": "2026-12-25T18:17:41.680Z"
+}
