@@ -611,7 +611,8 @@ In the eviction lines `available` equals `system_free` (`system_limited=true`), 
 is 6.1 to 6.2 GiB and `predicted` is 1.8 GiB. GPU memory had room; system memory did not.
 The boundary sits near 2.2 GiB, where one run coexisted and two evicted (the log rounds to
 0.1 GiB). The exact rule is not established: runs were evicted with more free than predicted.
-The log itself is not committed; these values are copied from it.
+The 18 decision lines are in
+[`e1-ollama-sched-excerpt-2026-12-25.log`](e1-ollama-sched-excerpt-2026-12-25.log); the full log is not committed.
 
 **What this does not show.**
 
